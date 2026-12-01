@@ -5836,25 +5836,19 @@ function EducatorDashboard({ user }) {
       return;
     }
 
-    // No code exists yet — create one with upsert to avoid duplicate key errors
+    // No code exists yet — insert once, then always re-fetch to get the real saved code
     const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const { data: inserted, error } = await supabase
-      .from("invite_codes")
-      .upsert({ code, educator_id: user.id }, { onConflict: "educator_id" })
-      .select("code")
-      .single();
+    await supabase.from("invite_codes").insert({ code, educator_id: user.id });
 
-    if (inserted?.code) {
-      setInviteCode(inserted.code);
-    } else {
-      // Upsert may have hit conflict — fetch again
-      const { data: retry } = await supabase
-        .from("invite_codes")
-        .select("code")
-        .eq("educator_id", user.id)
-        .single();
-      if (retry?.code) setInviteCode(retry.code);
-    }
+    // Always fetch from DB — never trust the locally-generated code (insert may have been blocked)
+    const { data: saved } = await supabase
+      .from("invite_codes")
+      .select("code")
+      .eq("educator_id", user.id)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .single();
+    if (saved?.code) setInviteCode(saved.code);
   }
 
   async function loadStudents() {
@@ -6307,7 +6301,7 @@ function BottomNav({ section, setSection, userRole }) {
   );
 }
 
-function TopBar({ setSearchOpen, section, setSection, user, onLogin, onLogout }) {
+function TopBar({ setSearchOpen, section, setSection, user, onLogin, onLogout, onProfile }) {
   const current = NAV_ITEMS.find(n => n.id === section) || { icon:"⊞", label:"Dashboard" };
   const isHome = section === "home";
   return (
@@ -6331,10 +6325,9 @@ function TopBar({ setSearchOpen, section, setSection, user, onLogin, onLogout })
       </button>
 
       {user ? (
-        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:6, background:"#F1F5F9", border:"1px solid #E8EEF4", borderRadius:8, padding:"6px 10px", cursor:"pointer", color:"#64748b", fontSize:12, fontFamily:"inherit", flexShrink:0 }}>
+        <button onClick={onProfile} style={{ display:"flex", alignItems:"center", gap:6, background:"#F1F5F9", border:"1px solid #E8EEF4", borderRadius:8, padding:"6px 10px", cursor:"pointer", color:"#64748b", fontSize:12, fontFamily:"inherit", flexShrink:0 }}>
           <span>👤</span>
           <span className="hide-mobile" style={{ maxWidth:110, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{user.email}</span>
-          <span style={{ fontSize:10, color:"#94a3b8" }}>↩</span>
         </button>
       ) : (
         <button onClick={onLogin} style={{ display:"flex", alignItems:"center", gap:6, background:ACCENT, border:"none", borderRadius:8, padding:"7px 14px", cursor:"pointer", color:"#fff", fontSize:13, fontWeight:600, fontFamily:"inherit", flexShrink:0 }}>
@@ -7069,7 +7062,8 @@ export default function App() {
 
       <div className="main-wrap" style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         <TopBar setSearchOpen={setSearchOpen} section={section} setSection={setSection}
-                user={user} onLogin={() => setAuthView("login")} onLogout={handleLogout} />
+                user={user} onLogin={() => setAuthView("login")} onLogout={handleLogout}
+                onProfile={() => setSection("profile")} />
 
         <main className="main-pad fade-in" key={section} style={{ flex: 1, maxWidth: 900, margin: "0 auto", width: "100%", padding: "1.5rem 1.25rem 3rem" }}>
           {/* ── Educational disclaimer ribbon ── */}
