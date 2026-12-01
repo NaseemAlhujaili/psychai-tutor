@@ -5863,7 +5863,7 @@ function EducatorDashboard({ user }) {
     // Get display names from profiles (name or fallback)
     const { data: profs } = await supabase
       .from("profiles")
-      .select("id, display_name, email")
+      .select("id, email")
       .in("id", ids);
 
     const { data: prog } = await supabase
@@ -5877,7 +5877,7 @@ function EducatorDashboard({ user }) {
       return {
         id: lnk.student_id,
         // Use whatever identifier is available
-        email: p.email || p.display_name || lnk.student_id.substring(0, 8) + "…",
+        email: p.email || lnk.student_id.substring(0, 8) + "…",
         joined: lnk.joined_at,
         cases: Array.isArray(pr.cases_completed) ? pr.cases_completed.length : (pr.cases_completed || 0),
         osce:  Array.isArray(pr.osce_completed)  ? pr.osce_completed.length  : (pr.osce_completed  || 0),
