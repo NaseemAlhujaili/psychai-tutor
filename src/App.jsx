@@ -5871,21 +5871,29 @@ function EducatorDashboard({ user }) {
       .select("*")
       .in("user_id", ids);
 
+    // Fetch OSCE scores from osce_attempts (avg checklist_score per student)
+    const { data: osceAttempts } = await supabase
+      .from("osce_attempts")
+      .select("user_id, checklist_score")
+      .in("user_id", ids);
+
     const merged = links.map(lnk => {
       const p  = (profs || []).find(x => x.id === lnk.student_id) || {};
       const pr = (prog  || []).find(x => x.user_id === lnk.student_id) || {};
+      // Compute average OSCE checklist score for this student
+      const myOsce = (osceAttempts || []).filter(a => a.user_id === lnk.student_id && a.checklist_score != null);
+      const osceAvg = myOsce.length > 0 ? Math.round(myOsce.reduce((s, a) => s + a.checklist_score, 0) / myOsce.length) : null;
       return {
         id: lnk.student_id,
-        // Use whatever identifier is available
         email: p.email || lnk.student_id.substring(0, 8) + "…",
         joined: lnk.joined_at,
         cases: Array.isArray(pr.cases_completed) ? pr.cases_completed.length : (pr.cases_completed || 0),
-        osce:  Array.isArray(pr.osce_completed)  ? pr.osce_completed.length  : (pr.osce_completed  || 0),
+        osceCount: Array.isArray(pr.osce_completed) ? pr.osce_completed.length : (pr.osce_completed || 0),
+        osceAvg,   // avg checklist score 0–100, or null if no attempts
         mse:   Array.isArray(pr.mse_explored)    ? pr.mse_explored.length    : (pr.mse_explored    || 0),
         ddx:   pr.ddx_built || 0,
         mcqCorrect: pr.mcq_correct || 0,
         mcqTotal:   pr.mcq_total   || 0,
-        mcqPct: pr.mcq_total ? Math.round((pr.mcq_correct / pr.mcq_total) * 100) : null,
       };
     });
     setStudents(merged);
@@ -5961,21 +5969,24 @@ function EducatorDashboard({ user }) {
                   <div style={{ fontSize: 13, fontWeight: 700, color: "#1e293b" }}>👤 {s.email}</div>
                   <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>Joined {s.joined ? new Date(s.joined).toLocaleDateString() : "—"}</div>
                 </div>
-                {s.mcqPct !== null && (
-                  <div style={{ textAlign: "center", background: s.mcqPct >= 70 ? TEAL_LIGHT : "#FEF3C7", borderRadius: 10, padding: "6px 12px" }}>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: s.mcqPct >= 70 ? TEAL : AMBER }}>{s.mcqPct}%</div>
-                    <div style={{ fontSize: 10, color: "#64748b" }}>MCQ Score</div>
-                  </div>
-                )}
               </div>
               {/* Progress grid — 5 modules */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8 }}>
                 {[
-                  { label: "Cases", value: s.cases, total: 24,   color: ACCENT,  icon: "🩺", sub: null, pct: Math.min((s.cases/24)*100,100) },
-                  { label: "OSCE",  value: s.osce,  total: 3,    color: PURPLE,  icon: "🎭", sub: null, pct: Math.min((s.osce/3)*100,100) },
-                  { label: "MSE",   value: s.mse,   total: 6,    color: TEAL,    icon: "🧠", sub: null, pct: Math.min((s.mse/6)*100,100) },
-                  { label: "DDx",   value: s.ddx,   total: null, color: AMBER,   icon: "🔍", sub: null, pct: Math.min(s.ddx*10,100) },
-                  { label: "MCQ",   value: s.mcqTotal > 0 ? `${s.mcqPct}%` : "—", total: null, color: s.mcqTotal === 0 ? "#94a3b8" : s.mcqPct >= 70 ? TEAL : s.mcqPct >= 50 ? AMBER : "#DC2626", icon: "📝", sub: s.mcqTotal > 0 ? `${s.mcqCorrect}/${s.mcqTotal}` : "not started", pct: s.mcqPct || 0 },
+                  { label: "Cases", value: s.cases,     total: 24,   color: ACCENT, icon: "🩺", sub: null,
+                    pct: Math.min((s.cases/24)*100,100) },
+                  { label: "OSCE",  value: s.osceAvg != null ? `${s.osceAvg}%` : s.osceCount > 0 ? "done" : "—", total: null,
+                    color: s.osceAvg == null ? "#94a3b8" : s.osceAvg >= 70 ? TEAL : s.osceAvg >= 50 ? AMBER : "#DC2626",
+                    icon: "🎭", sub: s.osceCount > 0 ? `${s.osceCount} station${s.osceCount>1?"s":""}` : "not started",
+                    pct: s.osceAvg || 0 },
+                  { label: "MSE",   value: s.mse,       total: 6,    color: TEAL,  icon: "🧠", sub: null,
+                    pct: Math.min((s.mse/6)*100,100) },
+                  { label: "DDx",   value: s.ddx || "—",total: null, color: AMBER, icon: "🔍", sub: s.ddx > 0 ? `${s.ddx} built` : "not started",
+                    pct: Math.min(s.ddx*10,100) },
+                  { label: "MCQ",   value: s.mcqTotal > 0 ? `${s.mcqCorrect}/${s.mcqTotal}` : "—", total: null,
+                    color: s.mcqTotal === 0 ? "#94a3b8" : s.mcqCorrect/s.mcqTotal >= 0.7 ? TEAL : s.mcqCorrect/s.mcqTotal >= 0.5 ? AMBER : "#DC2626",
+                    icon: "📝", sub: s.mcqTotal > 0 ? `${Math.round(s.mcqCorrect/s.mcqTotal*100)}% correct` : "not started",
+                    pct: s.mcqTotal > 0 ? Math.round(s.mcqCorrect/s.mcqTotal*100) : 0 },
                 ].map(m => (
                   <div key={m.label} style={{ background: "#F8FAFC", borderRadius: 9, padding: "8px 6px", textAlign: "center" }}>
                     <div style={{ fontSize: 16 }}>{m.icon}</div>
