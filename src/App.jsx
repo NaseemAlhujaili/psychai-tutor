@@ -6757,17 +6757,18 @@ export default function App() {
 
   // ── Load user role from profiles ─────────────────────────────
   async function loadUserRole(uid) {
-    const { data } = await supabase.from("profiles").select("role").eq("id", uid).single();
-    const role = data?.role || null;
+    const { data } = await supabase.from("profiles").select("role, role_chosen").eq("id", uid).single();
+    const role = data?.role || "student";
+    const chosen = data?.role_chosen || false;
     setUserRole(role);
-    // First-time user: role not set yet → show role picker
-    if (!role) setShowRolePicker(true);
+    // Show picker if user hasn't explicitly chosen a role yet
+    if (!chosen) setShowRolePicker(true);
   }
 
   // ── Save user role ────────────────────────────────────────────
   async function handleRoleSelect(role) {
     if (!user) return;
-    await supabase.from("profiles").update({ role }).eq("id", user.id);
+    await supabase.from("profiles").update({ role, role_chosen: true }).eq("id", user.id);
     setUserRole(role);
     setShowRolePicker(false);
     if (role === "educator") setSection("educator");
