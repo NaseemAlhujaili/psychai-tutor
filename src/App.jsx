@@ -6814,24 +6814,26 @@ export default function App() {
 
   // ── Load user role from profiles ─────────────────────────────
   async function loadUserRole(uid) {
-    const { data } = await supabase.from("profiles").select("role, role_chosen").eq("id", uid).single();
+    const { data } = await supabase.from("profiles").select("role").eq("id", uid).single();
     const role = data?.role || "student";
-    const chosen = data?.role_chosen || false;
     setUserRole(role);
-    // Show picker if user hasn't explicitly chosen a role yet
+    // Check localStorage — most reliable way, works even if DB column missing
+    const chosenKey = `role_chosen_${uid}`;
+    const chosen = localStorage.getItem(chosenKey) === "true" || role === "educator";
     if (!chosen) setShowRolePicker(true);
   }
 
   // ── Save user role ────────────────────────────────────────────
   async function handleRoleSelect(role) {
     if (!user) return;
-    await supabase.from("profiles").update({ role, role_chosen: true }).eq("id", user.id);
+    // Save to DB (best effort) + localStorage (guaranteed)
+    await supabase.from("profiles").update({ role }).eq("id", user.id);
+    localStorage.setItem(`role_chosen_${user.id}`, "true");
     setUserRole(role);
     setShowRolePicker(false);
     if (role === "educator") {
       setSection("educator");
     } else {
-      // Student: show optional code prompt
       setShowCodePrompt(true);
     }
   }
