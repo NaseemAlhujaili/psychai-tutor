@@ -5997,13 +5997,15 @@ function EducatorDashboard({ user }) {
                     icon: "📝", sub: s.mcqTotal > 0 ? `${Math.round(s.mcqCorrect/s.mcqTotal*100)}% correct` : "not started",
                     pct: s.mcqTotal > 0 ? Math.round(s.mcqCorrect/s.mcqTotal*100) : 0 },
                 ].map(m => (
-                  <div key={m.label} style={{ background: "#F8FAFC", borderRadius: 9, padding: "8px 6px", textAlign: "center" }}>
-                    <div style={{ fontSize: 16 }}>{m.icon}</div>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: m.color, lineHeight: 1.2 }}>
-                      {m.value}{m.total ? <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 400 }}>/{m.total}</span> : ""}
+                  <div key={m.label} style={{ background: "#F8FAFC", borderRadius: 9, padding: "8px 6px", textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "space-between", minHeight: 90 }}>
+                    <div>
+                      <div style={{ fontSize: 16 }}>{m.icon}</div>
+                      <div style={{ fontSize: 15, fontWeight: 700, color: m.color, lineHeight: 1.2 }}>
+                        {m.value}{m.total ? <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 400 }}>/{m.total}</span> : ""}
+                      </div>
+                      <div style={{ fontSize: 10, color: "#64748b" }}>{m.label}</div>
+                      <div style={{ fontSize: 9, color: "#94a3b8", marginTop: 2, minHeight: 12 }}>{m.sub || ""}</div>
                     </div>
-                    <div style={{ fontSize: 10, color: "#64748b" }}>{m.label}</div>
-                    {m.sub && <div style={{ fontSize: 9, color: "#94a3b8", marginTop: 2 }}>{m.sub}</div>}
                     <div style={{ marginTop: 4, height: 3, background: "#E8EEF4", borderRadius: 99 }}>
                       <div style={{ width: `${m.pct}%`, height: "100%", background: m.color, borderRadius: 99 }} />
                     </div>
