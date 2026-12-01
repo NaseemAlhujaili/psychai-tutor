@@ -224,8 +224,8 @@ function StudentCodeBanner({ user }) {
     const c = code.trim().toUpperCase();
     if (!c) return;
     const { data: ic } = await supabase.from("invite_codes").select("educator_id").eq("code", c).single();
-    if (!ic) { setMsg("❌ كود غير صحيح"); return; }
-    if (ic.educator_id === user.id) { setMsg("❌ لا يمكنك إضافة كودك الخاص"); return; }
+    if (!ic) { setMsg("❌ Invalid code. Check with your educator."); return; }
+    if (ic.educator_id === user.id) { setMsg("❌ You cannot use your own code."); return; }
     const { error } = await supabase.from("educator_students").insert({ educator_id: ic.educator_id, student_id: user.id, invite_code: c });
     if (error && error.code !== "23505") { setMsg("❌ " + error.message); return; }
     setDone(true); setShow(false);
@@ -234,12 +234,12 @@ function StudentCodeBanner({ user }) {
   return (
     <div style={{ background:"#F0FDF4", border:"1px solid #86EFAC", borderRadius:12, padding:"12px 16px", marginBottom:"1rem", display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
       <span style={{ fontSize:20 }}>🔗</span>
-      <span style={{ fontSize:13, color:"#166534", fontWeight:600, flex:1 }}>عندك كود من أستاذك؟ اربط حسابك لمتابعة تقدمك</span>
+      <span style={{ fontSize:13, color:"#166534", fontWeight:600, flex:1 }}>Have an invite code from your educator? Link your account to let them track your progress.</span>
       <div style={{ display:"flex", gap:8, alignItems:"center" }}>
         <input value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setMsg(""); }}
-          placeholder="الكود" maxLength={8}
-          style={{ width:100, border:"1.5px solid #86EFAC", borderRadius:8, padding:"7px 10px", fontSize:14, fontFamily:"monospace", fontWeight:700, letterSpacing:2, outline:"none", textAlign:"center" }} />
-        <button onClick={submit} style={{ ...S.btn("teal"), fontSize:12, padding:"7px 14px" }}>ربط</button>
+          placeholder="e.g. AB12CD" maxLength={8}
+          style={{ width:110, border:"1.5px solid #86EFAC", borderRadius:8, padding:"7px 10px", fontSize:14, fontFamily:"monospace", fontWeight:700, letterSpacing:2, outline:"none", textAlign:"center" }} />
+        <button onClick={submit} style={{ ...S.btn("teal"), fontSize:12, padding:"7px 14px" }}>Link</button>
         <button onClick={() => setShow(false)} style={{ background:"none", border:"none", cursor:"pointer", color:"#64748b", fontSize:18, padding:"0 4px" }}>✕</button>
       </div>
       {msg && <span style={{ fontSize:12, color:"#DC2626", width:"100%" }}>{msg}</span>}
@@ -295,23 +295,6 @@ function Home({ setSection, progress, user }) {
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Stats row */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(130px,1fr))", gap: "0.75rem", marginBottom: "1.25rem" }}>
-        {[
-          { icon: "🩺", label: "Cases",       value: casesCompleted, sub: `of ${CASES.length}`,  color: ACCENT  },
-          { icon: "📝", label: "MCQs",        value: totalMCQ,       sub: totalMCQ ? `${mcqPct}% correct` : "—", color: ROSE   },
-          { icon: "🎭", label: "OSCE",        value: osceDone,       sub: "of 3",                color: PURPLE  },
-          { icon: "🧠", label: "MSE Domains", value: mseDone,        sub: "of 6",                color: TEAL    },
-        ].map((st, i) => (
-          <div key={i} style={{ background: "#fff", border: "1px solid #E8EEF4", borderRadius: 13, padding: "1rem 1rem .875rem", boxShadow: "0 1px 4px rgba(0,0,0,.04)" }}>
-            <div style={{ fontSize: 18, marginBottom: 5 }}>{st.icon}</div>
-            <div style={{ fontSize: 24, fontWeight: 700, color: st.color, lineHeight: 1 }}>{st.value}</div>
-            <div style={{ fontSize: 11.5, color: "#64748b", marginTop: 3 }}>{st.label}</div>
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>{st.sub}</div>
-          </div>
-        ))}
       </div>
 
       {/* Daily Pearl */}
