@@ -15,6 +15,7 @@ const SIDEBAR_W    = 220;
 
 const NAV_ITEMS = [
   { id: "home",     label: "Dashboard",       icon: "⊞",  shortLabel: "Home"     },
+  { id: "educator", label: "Educator View",   icon: "🏫", shortLabel: "Educator" },
   { id: "cases",    label: "Clinical Cases",  icon: "🩺", shortLabel: "Cases"    },
   { id: "osce",     label: "OSCE Simulator",  icon: "🎭", shortLabel: "OSCE"     },
   { id: "mse",      label: "MSE Trainer",     icon: "🧠", shortLabel: "MSE"      },
@@ -22,7 +23,6 @@ const NAV_ITEMS = [
   { id: "mcq",      label: "MCQ Practice",    icon: "📝", shortLabel: "MCQ"      },
   { id: "ref",      label: "Reference",       icon: "📚", shortLabel: "Ref"      },
   { id: "analytics",label: "Analytics",      icon: "📊", shortLabel: "Stats"    },
-  { id: "educator", label: "Educator View",   icon: "🏫", shortLabel: "Educator" },
   { id: "profile",  label: "My Profile",      icon: "👤", shortLabel: "Profile"  },
   { id: "feedback", label: "Feedback",        icon: "⭐", shortLabel: "Feedback" },
   { id: "about",    label: "About",           icon: "ℹ️",  shortLabel: "About"    },
@@ -205,7 +205,49 @@ const QUICK_FACTS = [
   { label: "Anxiety disorders (lifetime)", value: "~30%", color: TEAL },
 ];
 
-function Home({ setSection, progress }) {
+function StudentCodeBanner({ user }) {
+  const [code, setCode]   = useState("");
+  const [msg, setMsg]     = useState("");
+  const [done, setDone]   = useState(false);
+  const [show, setShow]   = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    // Check if already linked
+    supabase.from("educator_students").select("id").eq("student_id", user.id).maybeSingle()
+      .then(({ data }) => { if (!data) setShow(true); });
+  }, [user]);
+
+  if (!show || done) return null;
+
+  async function submit() {
+    const c = code.trim().toUpperCase();
+    if (!c) return;
+    const { data: ic } = await supabase.from("invite_codes").select("educator_id").eq("code", c).single();
+    if (!ic) { setMsg("❌ كود غير صحيح"); return; }
+    if (ic.educator_id === user.id) { setMsg("❌ لا يمكنك إضافة كودك الخاص"); return; }
+    const { error } = await supabase.from("educator_students").insert({ educator_id: ic.educator_id, student_id: user.id, invite_code: c });
+    if (error && error.code !== "23505") { setMsg("❌ " + error.message); return; }
+    setDone(true); setShow(false);
+  }
+
+  return (
+    <div style={{ background:"#F0FDF4", border:"1px solid #86EFAC", borderRadius:12, padding:"12px 16px", marginBottom:"1rem", display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+      <span style={{ fontSize:20 }}>🔗</span>
+      <span style={{ fontSize:13, color:"#166534", fontWeight:600, flex:1 }}>عندك كود من أستاذك؟ اربط حسابك لمتابعة تقدمك</span>
+      <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+        <input value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setMsg(""); }}
+          placeholder="الكود" maxLength={8}
+          style={{ width:100, border:"1.5px solid #86EFAC", borderRadius:8, padding:"7px 10px", fontSize:14, fontFamily:"monospace", fontWeight:700, letterSpacing:2, outline:"none", textAlign:"center" }} />
+        <button onClick={submit} style={{ ...S.btn("teal"), fontSize:12, padding:"7px 14px" }}>ربط</button>
+        <button onClick={() => setShow(false)} style={{ background:"none", border:"none", cursor:"pointer", color:"#64748b", fontSize:18, padding:"0 4px" }}>✕</button>
+      </div>
+      {msg && <span style={{ fontSize:12, color:"#DC2626", width:"100%" }}>{msg}</span>}
+    </div>
+  );
+}
+
+function Home({ setSection, progress, user }) {
   const todayPearl = DAILY_PEARLS[new Date().getDay() % DAILY_PEARLS.length];
   const totalMCQ = progress.mcq.total;
   const mcqPct = totalMCQ ? Math.round((progress.mcq.correct / totalMCQ) * 100) : 0;
@@ -230,6 +272,7 @@ function Home({ setSection, progress }) {
 
   return (
     <div className="fade-in">
+      {user && <StudentCodeBanner user={user} />}
       {/* Hero */}
       <div style={{ borderRadius: 16, background: `linear-gradient(135deg, ${ACCENT_DARK} 0%, #1E5FAD 100%)`, color: "#fff", marginBottom: "1.25rem", padding: "1.75rem", position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", right: -20, top: -20, width: 160, height: 160, background: "rgba(255,255,255,.04)", borderRadius: "50%" }} />
@@ -6975,7 +7018,7 @@ export default function App() {
 
   const renderSection = () => {
     switch (section) {
-      case "home":     return <Home {...props} onAuthPrompt={() => setAuthView("login")} />;
+      case "home":     return <Home {...props} user={user} onAuthPrompt={() => setAuthView("login")} />;
       case "cases":    return <ClinicalCases {...props} />;
       case "osce":     return <OSCESimulator {...props} />;
       case "mse":      return <MSETrainer {...props} />;
