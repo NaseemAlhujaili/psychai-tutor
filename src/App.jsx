@@ -5791,19 +5791,44 @@ function EducatorDashboard({ user }) {
     setRole(r);
 
     if (r === "educator") {
-      // Get invite code
-      const { data: ic } = await supabase.from("invite_codes").select("code").eq("educator_id", user.id).single();
-      if (ic) { setInviteCode(ic.code); }
-      else {
-        // Create code
-        const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-        await supabase.from("invite_codes").insert({ code, educator_id: user.id });
-        setInviteCode(code);
-      }
-      // Get students
+      await ensureInviteCode();
       await loadStudents();
     }
     setLoading(false);
+  }
+
+  async function ensureInviteCode() {
+    // Try to get existing code first
+    const { data: existing } = await supabase
+      .from("invite_codes")
+      .select("code")
+      .eq("educator_id", user.id)
+      .maybeSingle();
+
+    if (existing?.code) {
+      setInviteCode(existing.code);
+      return;
+    }
+
+    // No code exists yet — create one with upsert to avoid duplicate key errors
+    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const { data: inserted, error } = await supabase
+      .from("invite_codes")
+      .upsert({ code, educator_id: user.id }, { onConflict: "educator_id" })
+      .select("code")
+      .single();
+
+    if (inserted?.code) {
+      setInviteCode(inserted.code);
+    } else {
+      // Upsert may have hit conflict — fetch again
+      const { data: retry } = await supabase
+        .from("invite_codes")
+        .select("code")
+        .eq("educator_id", user.id)
+        .single();
+      if (retry?.code) setInviteCode(retry.code);
+    }
   }
 
   async function loadStudents() {
@@ -5814,19 +5839,29 @@ function EducatorDashboard({ user }) {
     if (!links || links.length === 0) { setStudents([]); return; }
 
     const ids = links.map(l => l.student_id);
-    const { data: profs } = await supabase.from("profiles").select("id, email").in("id", ids);
-    const { data: prog }  = await supabase.from("user_progress").select("*").in("user_id", ids);
 
-    const merged = (profs || []).map(p => {
-      const pr = (prog || []).find(x => x.user_id === p.id) || {};
-      const lnk = links.find(l => l.student_id === p.id);
+    // Get display names from profiles (name or fallback)
+    const { data: profs } = await supabase
+      .from("profiles")
+      .select("id, display_name, email")
+      .in("id", ids);
+
+    const { data: prog } = await supabase
+      .from("user_progress")
+      .select("*")
+      .in("user_id", ids);
+
+    const merged = links.map(lnk => {
+      const p  = (profs || []).find(x => x.id === lnk.student_id) || {};
+      const pr = (prog  || []).find(x => x.user_id === lnk.student_id) || {};
       return {
-        id: p.id,
-        email: p.email || p.id.substring(0, 8) + "…",
-        joined: lnk?.joined_at,
-        cases: (pr.cases_completed || []).length,
-        osce:  (pr.osce_completed  || []).length,
-        mse:   (pr.mse_explored    || []).length,
+        id: lnk.student_id,
+        // Use whatever identifier is available
+        email: p.email || p.display_name || lnk.student_id.substring(0, 8) + "…",
+        joined: lnk.joined_at,
+        cases: Array.isArray(pr.cases_completed) ? pr.cases_completed.length : (pr.cases_completed || 0),
+        osce:  Array.isArray(pr.osce_completed)  ? pr.osce_completed.length  : (pr.osce_completed  || 0),
+        mse:   Array.isArray(pr.mse_explored)    ? pr.mse_explored.length    : (pr.mse_explored    || 0),
         mcqCorrect: pr.mcq_correct || 0,
         mcqTotal:   pr.mcq_total   || 0,
       };
@@ -5835,9 +5870,12 @@ function EducatorDashboard({ user }) {
   }
 
   async function becomeEducator() {
+    setLoading(true);
     await supabase.from("profiles").update({ role: "educator" }).eq("id", user.id);
     setRole("educator");
-    await init();
+    await ensureInviteCode();
+    await loadStudents();
+    setLoading(false);
   }
 
   async function joinAsStudent() {
