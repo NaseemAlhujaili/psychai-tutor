@@ -5882,8 +5882,10 @@ function EducatorDashboard({ user }) {
         cases: Array.isArray(pr.cases_completed) ? pr.cases_completed.length : (pr.cases_completed || 0),
         osce:  Array.isArray(pr.osce_completed)  ? pr.osce_completed.length  : (pr.osce_completed  || 0),
         mse:   Array.isArray(pr.mse_explored)    ? pr.mse_explored.length    : (pr.mse_explored    || 0),
+        ddx:   pr.ddx_built || 0,
         mcqCorrect: pr.mcq_correct || 0,
         mcqTotal:   pr.mcq_total   || 0,
+        mcqPct: pr.mcq_total ? Math.round((pr.mcq_correct / pr.mcq_total) * 100) : null,
       };
     });
     setStudents(merged);
@@ -5950,28 +5952,50 @@ function EducatorDashboard({ user }) {
           No students yet. Share your code to get started.
         </div>
       ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", background: "#fff", borderRadius: 10, overflow: "hidden", boxShadow: "0 1px 6px rgba(0,0,0,.07)" }}>
-            <thead>
-              <tr style={{ background: ACCENT_DARK, color: "#fff" }}>
-                {["Student", "Cases", "OSCE", "MSE", "MCQ", "Joined"].map(h => (
-                  <th key={h} style={{ padding: "10px 14px", fontSize: 12, fontWeight: 700, textAlign: "left" }}>{h}</th>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {students.map((s, i) => (
+            <div key={s.id} style={{ background: "#fff", borderRadius: 12, border: "1px solid #E8EEF4", padding: "1rem 1.25rem", boxShadow: "0 1px 4px rgba(0,0,0,.04)" }}>
+              {/* Student header */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: "#1e293b" }}>👤 {s.email}</div>
+                  <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>Joined {s.joined ? new Date(s.joined).toLocaleDateString() : "—"}</div>
+                </div>
+                {s.mcqPct !== null && (
+                  <div style={{ textAlign: "center", background: s.mcqPct >= 70 ? TEAL_LIGHT : "#FEF3C7", borderRadius: 10, padding: "6px 12px" }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: s.mcqPct >= 70 ? TEAL : AMBER }}>{s.mcqPct}%</div>
+                    <div style={{ fontSize: 10, color: "#64748b" }}>MCQ Score</div>
+                  </div>
+                )}
+              </div>
+              {/* Progress grid */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8 }}>
+                {[
+                  { label: "Cases",  value: s.cases,          total: 24,   color: ACCENT,  icon: "🩺" },
+                  { label: "OSCE",   value: s.osce,           total: 3,    color: PURPLE,  icon: "🎭" },
+                  { label: "MSE",    value: s.mse,            total: 6,    color: TEAL,    icon: "🧠" },
+                  { label: "DDx",    value: s.ddx,            total: null, color: AMBER,   icon: "🔍" },
+                ].map(m => (
+                  <div key={m.label} style={{ background: "#F8FAFC", borderRadius: 9, padding: "8px 6px", textAlign: "center" }}>
+                    <div style={{ fontSize: 16 }}>{m.icon}</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: m.color, lineHeight: 1.2 }}>
+                      {m.value}{m.total ? <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 400 }}>/{m.total}</span> : ""}
+                    </div>
+                    <div style={{ fontSize: 10, color: "#64748b" }}>{m.label}</div>
+                    {m.total && <div style={{ marginTop: 4, height: 3, background: "#E8EEF4", borderRadius: 99 }}>
+                      <div style={{ width: `${Math.min((m.value/m.total)*100,100)}%`, height: "100%", background: m.color, borderRadius: 99, transition: "width .3s" }} />
+                    </div>}
+                  </div>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {students.map((s, i) => (
-                <tr key={s.id} style={{ background: i % 2 === 0 ? "#fff" : "#F8FAFC", borderBottom: "1px solid #F1F5F9" }}>
-                  <td style={{ padding: "10px 14px", fontSize: 13, color: "#374151" }}>{s.email}</td>
-                  <td style={{ padding: "10px 14px", fontSize: 13 }}>{s.cases} cases</td>
-                  <td style={{ padding: "10px 14px", fontSize: 13 }}>{s.osce} stations</td>
-                  <td style={{ padding: "10px 14px", fontSize: 13 }}>{s.mse} topics</td>
-                  <td style={{ padding: "10px 14px", fontSize: 13 }}>{s.mcqCorrect}/{s.mcqTotal}</td>
-                  <td style={{ padding: "10px 14px", fontSize: 12, color: "#94a3b8" }}>{s.joined ? new Date(s.joined).toLocaleDateString() : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              </div>
+              {/* MCQ detail */}
+              {s.mcqTotal > 0 && (
+                <div style={{ marginTop: 10, fontSize: 12, color: "#64748b", borderTop: "1px solid #F1F5F9", paddingTop: 8 }}>
+                  MCQ: <strong>{s.mcqCorrect}</strong> correct out of <strong>{s.mcqTotal}</strong> answered
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -6861,8 +6885,8 @@ export default function App() {
     if (!studentCode.trim()) { setShowCodePrompt(false); return; }
     const code = studentCode.trim().toUpperCase();
     const { data: ic } = await supabase.from("invite_codes").select("educator_id").eq("code", code).single();
-    if (!ic) { setStudentCodeMsg("❌ كود غير صحيح، تحقق من أستاذك"); return; }
-    if (ic.educator_id === user.id) { setStudentCodeMsg("❌ لا يمكنك إضافة كودك الخاص"); return; }
+    if (!ic) { setStudentCodeMsg("❌ Invalid code. Check with your educator."); return; }
+    if (ic.educator_id === user.id) { setStudentCodeMsg("❌ You cannot use your own code."); return; }
     const { error } = await supabase.from("educator_students").insert({
       educator_id: ic.educator_id, student_id: user.id, invite_code: code
     });
@@ -6970,20 +6994,20 @@ export default function App() {
       <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:BG, padding:"1.5rem" }}>
         <div style={{ background:"#fff", borderRadius:18, border:"1px solid #E8EEF4", padding:"2.5rem 2rem", maxWidth:380, width:"100%", boxShadow:"0 8px 40px rgba(0,0,0,.08)", textAlign:"center" }}>
           <div style={{ fontSize:44, marginBottom:12 }}>🔗</div>
-          <div style={{ fontFamily:"Georgia,serif", fontSize:20, fontWeight:700, color:ACCENT_DARK, marginBottom:8 }}>عندك كود من أستاذك؟</div>
-          <div style={{ fontSize:13, color:"#64748b", marginBottom:"1.5rem", lineHeight:1.6 }}>أدخل الكود عشان يتابع أستاذك تقدمك. لو ما عندك كود تقدر تتخطى.</div>
+          <div style={{ fontFamily:"Georgia,serif", fontSize:20, fontWeight:700, color:ACCENT_DARK, marginBottom:8 }}>Have an invite code?</div>
+          <div style={{ fontSize:13, color:"#64748b", marginBottom:"1.5rem", lineHeight:1.6 }}>Enter your educator's invite code so they can track your progress. You can skip this if you don't have one.</div>
           <input
             value={studentCode}
             onChange={e => { setStudentCode(e.target.value.toUpperCase()); setStudentCodeMsg(""); }}
-            placeholder="مثال: AB12CD"
+            placeholder="e.g. AB12CD"
             style={{ ...S.input, textAlign:"center", fontSize:20, fontWeight:700, letterSpacing:4, marginBottom:8, fontFamily:"monospace" }}
           />
           {studentCodeMsg && <div style={{ fontSize:13, color:"#DC2626", marginBottom:8 }}>{studentCodeMsg}</div>}
           <div style={{ display:"flex", gap:10, marginTop:12 }}>
             <button onClick={() => setShowCodePrompt(false)}
-              style={{ ...S.btn("outline"), flex:1, fontSize:13 }}>تخطى</button>
+              style={{ ...S.btn("outline"), flex:1, fontSize:13 }}>Skip</button>
             <button onClick={submitStudentCode}
-              style={{ ...S.btn(), flex:1, fontSize:13 }}>ربط ✓</button>
+              style={{ ...S.btn(), flex:1, fontSize:13 }}>Link ✓</button>
           </div>
         </div>
       </div>
