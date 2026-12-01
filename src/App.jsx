@@ -6245,16 +6245,16 @@ function BottomNav({ section, setSection, userRole }) {
 
   // Main 5 tabs always visible
   const mainItems = [
+    { id: "home",     label: "Home",   icon: "⊞" },
     { id: "cases",    label: "Cases",  icon: "🩺" },
     { id: "osce",     label: "OSCE",   icon: "🎭" },
     { id: "mse",      label: "MSE",    icon: "🧠" },
-    { id: "ddx",      label: "DDx",    icon: "🔍" },
     { id: "more",     label: "More",   icon: "⋯"  },
   ];
 
   // "More" drawer items
   const moreItems = [
-    { id: "home",     label: "Dashboard",       icon: "⊞" },
+    { id: "ddx",      label: "Differential Dx", icon: "🔍" },
     { id: "mcq",      label: "MCQ Practice",    icon: "📝" },
     { id: "ref",      label: "Reference",       icon: "📚" },
     { id: "analytics",label: "Analytics",       icon: "📊" },
