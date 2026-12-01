@@ -22,6 +22,7 @@ const NAV_ITEMS = [
   { id: "mcq",      label: "MCQ Practice",    icon: "📝", shortLabel: "MCQ"      },
   { id: "ref",      label: "Reference",       icon: "📚", shortLabel: "Ref"      },
   { id: "analytics",label: "Analytics",      icon: "📊", shortLabel: "Stats"    },
+  { id: "educator", label: "Educator View",   icon: "🏫", shortLabel: "Educator" },
   { id: "profile",  label: "My Profile",      icon: "👤", shortLabel: "Profile"  },
   { id: "feedback", label: "Feedback",        icon: "⭐", shortLabel: "Feedback" },
   { id: "about",    label: "About",           icon: "ℹ️",  shortLabel: "About"    },
@@ -5769,6 +5770,189 @@ function FeedbackHistory({ entries, onClear }) {
 ══════════════════════════════════════════ */
 
 /* ══════════════════════════════════════════════════════════════════
+   EDUCATOR DASHBOARD
+══════════════════════════════════════════════════════════════════ */
+function EducatorDashboard({ user }) {
+  const [role, setRole]           = useState(null);
+  const [inviteCode, setInviteCode] = useState("");
+  const [students, setStudents]   = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [msg, setMsg]             = useState("");
+  const [joinCode, setJoinCode]   = useState("");
+  const [joining, setJoining]     = useState(false);
+
+  useEffect(() => { if (user) init(); }, [user]);
+
+  async function init() {
+    setLoading(true);
+    // Get role
+    const { data: prof } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+    const r = prof?.role || "student";
+    setRole(r);
+
+    if (r === "educator") {
+      // Get invite code
+      const { data: ic } = await supabase.from("invite_codes").select("code").eq("educator_id", user.id).single();
+      if (ic) { setInviteCode(ic.code); }
+      else {
+        // Create code
+        const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+        await supabase.from("invite_codes").insert({ code, educator_id: user.id });
+        setInviteCode(code);
+      }
+      // Get students
+      await loadStudents();
+    }
+    setLoading(false);
+  }
+
+  async function loadStudents() {
+    const { data: links } = await supabase
+      .from("educator_students")
+      .select("student_id, joined_at")
+      .eq("educator_id", user.id);
+    if (!links || links.length === 0) { setStudents([]); return; }
+
+    const ids = links.map(l => l.student_id);
+    const { data: profs } = await supabase.from("profiles").select("id, email").in("id", ids);
+    const { data: prog }  = await supabase.from("user_progress").select("*").in("user_id", ids);
+
+    const merged = (profs || []).map(p => {
+      const pr = (prog || []).find(x => x.user_id === p.id) || {};
+      const lnk = links.find(l => l.student_id === p.id);
+      return {
+        id: p.id,
+        email: p.email || p.id.substring(0, 8) + "…",
+        joined: lnk?.joined_at,
+        cases: (pr.cases_completed || []).length,
+        osce:  (pr.osce_completed  || []).length,
+        mse:   (pr.mse_explored    || []).length,
+        mcqCorrect: pr.mcq_correct || 0,
+        mcqTotal:   pr.mcq_total   || 0,
+      };
+    });
+    setStudents(merged);
+  }
+
+  async function becomeEducator() {
+    await supabase.from("profiles").update({ role: "educator" }).eq("id", user.id);
+    setRole("educator");
+    await init();
+  }
+
+  async function joinAsStudent() {
+    if (!joinCode.trim()) return;
+    setJoining(true); setMsg("");
+    const code = joinCode.trim().toUpperCase();
+    const { data: ic } = await supabase.from("invite_codes").select("educator_id").eq("code", code).single();
+    if (!ic) { setMsg("❌ Invalid code. Check with your educator."); setJoining(false); return; }
+    if (ic.educator_id === user.id) { setMsg("❌ You cannot join your own code."); setJoining(false); return; }
+    const { error } = await supabase.from("educator_students").insert({
+      educator_id: ic.educator_id, student_id: user.id, invite_code: code
+    });
+    if (error && error.code !== "23505") { setMsg("❌ " + error.message); }
+    else { setMsg("✅ Joined successfully! Your educator can now see your progress."); setJoinCode(""); }
+    setJoining(false);
+  }
+
+  if (!user) return (
+    <div style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
+      <div style={{ fontSize: 40, marginBottom: 12 }}>🔒</div>
+      <div style={{ fontSize: 16 }}>Please log in to access this feature.</div>
+    </div>
+  );
+
+  if (loading) return <div style={{ padding: "3rem", textAlign: "center", color: "#94a3b8" }}>Loading…</div>;
+
+  /* ── Educator view ── */
+  if (role === "educator") return (
+    <div className="fade-in">
+      <h2 style={{ fontFamily: "Georgia,serif", fontSize: 22, color: ACCENT_DARK, marginBottom: 6 }}>🏫 Educator Dashboard</h2>
+      <p style={{ color: "#64748b", fontSize: 13, marginBottom: "1.5rem" }}>Share your invite code with students to track their progress.</p>
+
+      {/* Invite code card */}
+      <div style={{ background: ACCENT_LIGHT, border: "1.5px solid #BFDBFE", borderRadius: 12, padding: "1.25rem 1.5rem", marginBottom: "1.75rem", display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 }}>Your Invite Code</div>
+          <div style={{ fontFamily: "monospace", fontSize: 32, fontWeight: 800, color: ACCENT_DARK, letterSpacing: 4 }}>{inviteCode}</div>
+        </div>
+        <button onClick={() => { navigator.clipboard.writeText(inviteCode); setMsg("✅ Code copied!"); setTimeout(() => setMsg(""), 2000); }}
+          style={{ ...S.btn(), fontSize: 13, padding: "9px 18px" }}>
+          📋 Copy Code
+        </button>
+        {msg && <span style={{ fontSize: 13, color: "#065F46", fontWeight: 600 }}>{msg}</span>}
+      </div>
+
+      {/* Students table */}
+      <h3 style={{ fontSize: 15, fontWeight: 700, color: "#374151", marginBottom: 12 }}>
+        Students ({students.length})
+      </h3>
+      {students.length === 0 ? (
+        <div style={{ background: "#fff", borderRadius: 10, padding: "2rem", textAlign: "center", color: "#94a3b8", border: "1px solid #E8EEF4" }}>
+          No students yet. Share your code to get started.
+        </div>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", background: "#fff", borderRadius: 10, overflow: "hidden", boxShadow: "0 1px 6px rgba(0,0,0,.07)" }}>
+            <thead>
+              <tr style={{ background: ACCENT_DARK, color: "#fff" }}>
+                {["Student", "Cases", "OSCE", "MSE", "MCQ", "Joined"].map(h => (
+                  <th key={h} style={{ padding: "10px 14px", fontSize: 12, fontWeight: 700, textAlign: "left" }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {students.map((s, i) => (
+                <tr key={s.id} style={{ background: i % 2 === 0 ? "#fff" : "#F8FAFC", borderBottom: "1px solid #F1F5F9" }}>
+                  <td style={{ padding: "10px 14px", fontSize: 13, color: "#374151" }}>{s.email}</td>
+                  <td style={{ padding: "10px 14px", fontSize: 13 }}>{s.cases} cases</td>
+                  <td style={{ padding: "10px 14px", fontSize: 13 }}>{s.osce} stations</td>
+                  <td style={{ padding: "10px 14px", fontSize: 13 }}>{s.mse} topics</td>
+                  <td style={{ padding: "10px 14px", fontSize: 13 }}>{s.mcqCorrect}/{s.mcqTotal}</td>
+                  <td style={{ padding: "10px 14px", fontSize: 12, color: "#94a3b8" }}>{s.joined ? new Date(s.joined).toLocaleDateString() : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+
+  /* ── Student view ── */
+  return (
+    <div className="fade-in" style={{ maxWidth: 500 }}>
+      <h2 style={{ fontFamily: "Georgia,serif", fontSize: 22, color: ACCENT_DARK, marginBottom: 6 }}>Educator Tools</h2>
+      <p style={{ color: "#64748b", fontSize: 13, marginBottom: "1.75rem" }}>Enter an invite code from your educator to link your progress, or switch to Educator mode.</p>
+
+      {/* Join with code */}
+      <div style={{ background: "#fff", borderRadius: 12, padding: "1.25rem 1.5rem", border: "1px solid #E8EEF4", marginBottom: "1.25rem" }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 10 }}>Join an educator's group</div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())}
+            placeholder="Enter 6-letter code"
+            style={{ ...S.input, flex: 1, fontFamily: "monospace", letterSpacing: 2, fontSize: 15 }} />
+          <button onClick={joinAsStudent} disabled={joining || !joinCode.trim()}
+            style={{ ...S.btn(), padding: "9px 18px", fontSize: 13 }}>
+            {joining ? "Joining…" : "Join"}
+          </button>
+        </div>
+        {msg && <div style={{ marginTop: 10, fontSize: 13, color: msg.startsWith("✅") ? "#065F46" : "#DC2626", fontWeight: 600 }}>{msg}</div>}
+      </div>
+
+      {/* Become educator */}
+      <div style={{ background: "#fff", borderRadius: 12, padding: "1.25rem 1.5rem", border: "1px solid #E8EEF4" }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 6 }}>Are you an educator?</div>
+        <div style={{ fontSize: 12, color: "#64748b", marginBottom: 12 }}>Switch to Educator mode to get an invite code and track your students.</div>
+        <button onClick={becomeEducator} style={{ ...S.btn(), fontSize: 13, padding: "9px 18px" }}>
+          🏫 Switch to Educator Mode
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
    AUTH MODAL — Login / Sign Up
 ══════════════════════════════════════════════════════════════════ */
 function AuthModal({ view, setView, onSuccess }) {
@@ -6609,6 +6793,7 @@ export default function App() {
       case "ref":      return <Reference />;
       case "profile":  return <ProfileSection progress={progress} user={user} onLogout={handleLogout} />;
       case "analytics": return <AnalyticsDashboard progress={progress} user={user} />;
+      case "educator":  return <EducatorDashboard user={user} />;
       case "feedback": return <FeedbackSection user={user} />;
       case "about":    return <AboutPage />;
       case "privacy":  return <PrivacyPolicy setSection={setSection} />;
