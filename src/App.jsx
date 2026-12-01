@@ -5988,12 +5988,30 @@ function EducatorDashboard({ user }) {
                   </div>
                 ))}
               </div>
-              {/* MCQ detail */}
-              {s.mcqTotal > 0 && (
-                <div style={{ marginTop: 10, fontSize: 12, color: "#64748b", borderTop: "1px solid #F1F5F9", paddingTop: 8 }}>
-                  MCQ: <strong>{s.mcqCorrect}</strong> correct out of <strong>{s.mcqTotal}</strong> answered
+              {/* MCQ score card */}
+              <div style={{ marginTop: 10, borderTop: "1px solid #F1F5F9", paddingTop: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#F8FAFC", borderRadius: 9, padding: "10px 14px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 18 }}>📝</span>
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: "#374151" }}>MCQ Practice</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8" }}>
+                        {s.mcqTotal > 0 ? `${s.mcqCorrect} correct / ${s.mcqTotal} answered` : "Not started"}
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{
+                    background: s.mcqTotal === 0 ? "#F1F5F9" : s.mcqPct >= 70 ? TEAL_LIGHT : s.mcqPct >= 50 ? "#FEF3C7" : "#FEE2E2",
+                    color:      s.mcqTotal === 0 ? "#94a3b8"  : s.mcqPct >= 70 ? TEAL        : s.mcqPct >= 50 ? AMBER        : "#DC2626",
+                    borderRadius: 10, padding: "6px 14px", textAlign: "center", minWidth: 60
+                  }}>
+                    <div style={{ fontSize: 20, fontWeight: 800, lineHeight: 1 }}>
+                      {s.mcqTotal === 0 ? "—" : `${s.mcqPct}%`}
+                    </div>
+                    <div style={{ fontSize: 10 }}>Score</div>
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           ))}
         </div>
