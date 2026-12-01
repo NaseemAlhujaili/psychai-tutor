@@ -1529,7 +1529,7 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
   }
 }
 
-function OSCESimulator({ progress, setProgress, user }) {
+function OSCESimulator({ progress, setProgress, user, userRole }) {
   const [view, setView]           = useState("list");   // list | briefing | active | feedback
   const [station, setStation]     = useState(null);
   const [messages, setMessages]   = useState([]);
@@ -1540,7 +1540,7 @@ function OSCESimulator({ progress, setProgress, user }) {
   const [feedback, setFeedback]   = useState(null);
   const [fbLoading, setFbLoading] = useState(false);
   const [filterCat, setFilterCat]       = useState("All");
-  const [trainingLevel, setTrainingLevel] = useState("student"); // "student" | "trainee"
+  const [trainingLevel, setTrainingLevel] = useState(userRole === "resident" ? "trainee" : "student"); // "student" | "trainee"
   const [readingTimer, setReadingTimer] = useState(120); // display-only countdown
   const readingTimerRef = useRef(null);  // setInterval id — source of truth for "is timer running"
   const startStationRef = useRef(null);  // always holds the latest startStation closure
@@ -4659,7 +4659,16 @@ const ACHIEVEMENTS = [
   { id: "ddx_builder",  label: "Diagnostician",      icon: "🔍", desc: "Built 3 differentials",              check: (p) => p.ddx.built >= 3 },
 ];
 
-function ProfileSection({ progress, user, onLogout }) {
+function ProfileSection({ progress, user, onLogout, userRole }) {
+  const roleLabel   = userRole === "educator" ? "Educator / Faculty"
+                    : userRole === "resident"  ? "Resident / Trainee"
+                    : "Medical Student";
+  const roleIcon    = userRole === "educator" ? "🏫"
+                    : userRole === "resident"  ? "👨‍⚕️"
+                    : "🎓";
+  const roleSub     = userRole === "educator" ? "Faculty · PsychAI Tutor"
+                    : userRole === "resident"  ? "Residency Training · PsychAI Tutor"
+                    : "Psychiatry Clerkship · PsychAI Tutor";
   const totalMCQ = progress.mcq.total;
   const mcqPct   = totalMCQ ? Math.round((progress.mcq.correct / totalMCQ) * 100) : 0;
   const casesN   = progress.cases.completed.length;
@@ -4703,11 +4712,11 @@ function ProfileSection({ progress, user, onLogout }) {
       {/* Profile card */}
       <div style={{ ...S.card, background: `linear-gradient(135deg, ${ACCENT_DARK} 0%, #1E5FAD 100%)`, color: "#fff", display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
         <div style={{ width: 72, height: 72, borderRadius: "50%", background: "rgba(255,255,255,.18)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, flexShrink: 0, border: "3px solid rgba(255,255,255,.3)" }}>
-          🩺
+          {roleIcon}
         </div>
         <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 700, fontSize: 20, marginBottom: 2 }}>Medical Student</div>
-          <div style={{ opacity: .8, fontSize: 13, marginBottom: 8 }}>Psychiatry Clerkship · PsychAI Tutor</div>
+          <div style={{ fontWeight: 700, fontSize: 20, marginBottom: 2 }}>{roleLabel}</div>
+          <div style={{ opacity: .8, fontSize: 13, marginBottom: 8 }}>{roleSub}</div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <span style={{ background: "rgba(255,255,255,.15)", borderRadius: 20, padding: "3px 12px", fontSize: 12 }}>🏅 {earned.length} Achievement{earned.length !== 1 ? "s" : ""}</span>
             <span style={{ background: "rgba(255,255,255,.15)", borderRadius: 20, padding: "3px 12px", fontSize: 12 }}>📊 {overallPct}% Overall Progress</span>
@@ -6975,18 +6984,24 @@ export default function App() {
           <div style={{ fontSize:14, color:"#64748b", marginBottom:"2rem", lineHeight:1.6 }}>
             Please select your role to get started.<br/>This can't be changed later.
           </div>
-          <div style={{ display:"flex", gap:16, justifyContent:"center", flexWrap:"wrap" }}>
+          <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
             <button onClick={() => handleRoleSelect("student")}
-              style={{ flex:1, minWidth:150, background:ACCENT_LIGHT, border:`2px solid ${ACCENT}`, borderRadius:14, padding:"1.5rem 1rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
-              <div style={{ fontSize:36, marginBottom:10 }}>🎓</div>
-              <div style={{ fontSize:16, fontWeight:700, color:ACCENT_DARK, marginBottom:6 }}>Student / Trainee</div>
-              <div style={{ fontSize:12, color:"#64748b", lineHeight:1.5 }}>Access all learning modules and track your progress</div>
+              style={{ flex:1, minWidth:130, background:ACCENT_LIGHT, border:`2px solid ${ACCENT}`, borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
+              <div style={{ fontSize:32, marginBottom:8 }}>🎓</div>
+              <div style={{ fontSize:14, fontWeight:700, color:ACCENT_DARK, marginBottom:4 }}>Medical Student</div>
+              <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Clerkship & exam preparation</div>
+            </button>
+            <button onClick={() => handleRoleSelect("resident")}
+              style={{ flex:1, minWidth:130, background:"#FDF4FF", border:"2px solid #9333EA", borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
+              <div style={{ fontSize:32, marginBottom:8 }}>👨‍⚕️</div>
+              <div style={{ fontSize:14, fontWeight:700, color:"#6B21A8", marginBottom:4 }}>Resident / Trainee</div>
+              <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Advanced clinical training</div>
             </button>
             <button onClick={() => handleRoleSelect("educator")}
-              style={{ flex:1, minWidth:150, background:"#F0FDF4", border:"2px solid #16A34A", borderRadius:14, padding:"1.5rem 1rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
-              <div style={{ fontSize:36, marginBottom:10 }}>🏫</div>
-              <div style={{ fontSize:16, fontWeight:700, color:"#166534", marginBottom:6 }}>Educator / Faculty</div>
-              <div style={{ fontSize:12, color:"#64748b", lineHeight:1.5 }}>Monitor your students' progress with an invite code</div>
+              style={{ flex:1, minWidth:130, background:"#F0FDF4", border:"2px solid #16A34A", borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
+              <div style={{ fontSize:32, marginBottom:8 }}>🏫</div>
+              <div style={{ fontSize:14, fontWeight:700, color:"#166534", marginBottom:4 }}>Educator / Faculty</div>
+              <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Monitor student progress</div>
             </button>
           </div>
         </div>
@@ -7026,12 +7041,12 @@ export default function App() {
     switch (section) {
       case "home":     return <Home {...props} user={user} onAuthPrompt={() => setAuthView("login")} />;
       case "cases":    return <ClinicalCases {...props} />;
-      case "osce":     return <OSCESimulator {...props} />;
+      case "osce":     return <OSCESimulator {...props} userRole={userRole} />;
       case "mse":      return <MSETrainer {...props} />;
       case "ddx":      return <DDxBuilder {...props} />;
       case "mcq":      return <MCQPractice {...props} />;
       case "ref":      return <Reference />;
-      case "profile":  return <ProfileSection progress={progress} user={user} onLogout={handleLogout} />;
+      case "profile":  return <ProfileSection progress={progress} user={user} onLogout={handleLogout} userRole={userRole} />;
       case "analytics": return <AnalyticsDashboard progress={progress} user={user} />;
       case "educator":  return <EducatorDashboard user={user} />;
       case "feedback": return <FeedbackSection user={user} />;
