@@ -6138,7 +6138,7 @@ function SearchOverlay({ query, setQuery, onClose, setSection }) {
 /* ══════════════════════════════════════════
    SIDEBAR + BOTTOM NAV + APP SHELL
 ══════════════════════════════════════════ */
-function Sidebar({ section, setSection, progress, user, onLogin, onSignup, onLogout }) {
+function Sidebar({ section, setSection, progress, user, userRole, onLogin, onSignup, onLogout }) {
   const totalMCQ = progress.mcq.total;
   const overallPct = Math.round(
     ((progress.cases.completed.length / CASES.length) * 40) +
@@ -6172,7 +6172,7 @@ function Sidebar({ section, setSection, progress, user, onLogin, onSignup, onLog
 
       {/* Nav */}
       <nav style={{ flex:1, padding:"10px 10px" }}>
-        {NAV_ITEMS.map(item => {
+        {NAV_ITEMS.filter(item => item.id !== "educator" || userRole === "educator").map(item => {
           const active = section === item.id;
           return (
             <button key={item.id} className={`nav-item${active?" active":""}`} onClick={() => setSection(item.id)}
@@ -6214,8 +6214,8 @@ function Sidebar({ section, setSection, progress, user, onLogin, onSignup, onLog
   );
 }
 
-function BottomNav({ section, setSection }) {
-  const items = NAV_ITEMS.slice(0, 8);
+function BottomNav({ section, setSection, userRole }) {
+  const items = NAV_ITEMS.filter(i => i.id !== "educator").slice(0, 8);
   return (
     <nav className="bottom-nav" style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "#fff", borderTop: "1px solid #E8EEF4", display: "flex", zIndex: 300, boxShadow: "0 -4px 20px rgba(0,0,0,.08)" }}>
       {items.map(item => {
@@ -6673,6 +6673,8 @@ export default function App() {
   const [authView, setAuthView]   = useState(null); // "login" | "signup" | null
   const [user, setUser]           = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [userRole, setUserRole]   = useState(null); // "student" | "educator" | null
+  const [showRolePicker, setShowRolePicker] = useState(false);
   const [progress, setProgress]   = useState({
     cases: { completed: [] },
     osce:  { completed: [] },
@@ -6689,13 +6691,13 @@ export default function App() {
       console.log("[auth] Initial session:", u ? "LOGGED IN uid=" + u.id + " email=" + u.email : "NOT LOGGED IN");
       setUser(u);
       setAuthLoading(false);
-      if (u) loadProgress(u.id);
+      if (u) { loadProgress(u.id); loadUserRole(u.id); }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const u = session?.user ?? null;
       console.log("[auth] State change event:", _event, "| user:", u ? u.id : "null");
       setUser(u);
-      if (u) { setAuthView(null); loadProgress(u.id); }
+      if (u) { setAuthView(null); loadProgress(u.id); loadUserRole(u.id); }
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -6751,6 +6753,24 @@ export default function App() {
         console.log("[user_progress] ✅ Initial row created");
       }
     }
+  }
+
+  // ── Load user role from profiles ─────────────────────────────
+  async function loadUserRole(uid) {
+    const { data } = await supabase.from("profiles").select("role").eq("id", uid).single();
+    const role = data?.role || null;
+    setUserRole(role);
+    // First-time user: role not set yet → show role picker
+    if (!role) setShowRolePicker(true);
+  }
+
+  // ── Save user role ────────────────────────────────────────────
+  async function handleRoleSelect(role) {
+    if (!user) return;
+    await supabase.from("profiles").update({ role }).eq("id", user.id);
+    setUserRole(role);
+    setShowRolePicker(false);
+    if (role === "educator") setSection("educator");
   }
 
   // ── Persist progress to Supabase (debounced via useEffect) ────
@@ -6818,6 +6838,35 @@ export default function App() {
     return <AuthModal view={authView} setView={setAuthView} onSuccess={() => setAuthView(null)} />;
   }
 
+  // ── Role picker (first login only) ───────────────────────────
+  if (showRolePicker && user) {
+    return (
+      <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background: BG, padding:"1.5rem" }}>
+        <div style={{ background:"#fff", borderRadius:18, border:"1px solid #E8EEF4", padding:"2.5rem 2rem", maxWidth:420, width:"100%", boxShadow:"0 8px 40px rgba(0,0,0,.08)", textAlign:"center" }}>
+          <div style={{ fontSize:48, marginBottom:16 }}>👋</div>
+          <div style={{ fontFamily:"Georgia,serif", fontSize:22, fontWeight:700, color:ACCENT_DARK, marginBottom:8 }}>Welcome to PsychAI Tutor</div>
+          <div style={{ fontSize:14, color:"#64748b", marginBottom:"2rem", lineHeight:1.6 }}>
+            Please select your role to get started.<br/>This can't be changed later.
+          </div>
+          <div style={{ display:"flex", gap:16, justifyContent:"center", flexWrap:"wrap" }}>
+            <button onClick={() => handleRoleSelect("student")}
+              style={{ flex:1, minWidth:150, background:ACCENT_LIGHT, border:`2px solid ${ACCENT}`, borderRadius:14, padding:"1.5rem 1rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
+              <div style={{ fontSize:36, marginBottom:10 }}>🎓</div>
+              <div style={{ fontSize:16, fontWeight:700, color:ACCENT_DARK, marginBottom:6 }}>Student / Trainee</div>
+              <div style={{ fontSize:12, color:"#64748b", lineHeight:1.5 }}>Access all learning modules and track your progress</div>
+            </button>
+            <button onClick={() => handleRoleSelect("educator")}
+              style={{ flex:1, minWidth:150, background:"#F0FDF4", border:"2px solid #16A34A", borderRadius:14, padding:"1.5rem 1rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
+              <div style={{ fontSize:36, marginBottom:10 }}>🏫</div>
+              <div style={{ fontSize:16, fontWeight:700, color:"#166534", marginBottom:6 }}>Educator / Faculty</div>
+              <div style={{ fontSize:12, color:"#64748b", lineHeight:1.5 }}>Monitor your students' progress with an invite code</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const props = { progress, setProgress, setSection, user };
 
   const renderSection = () => {
@@ -6881,9 +6930,9 @@ export default function App() {
 
       {searchOpen && <SearchOverlay query={searchQ} setQuery={setSearchQ} onClose={() => setSearchOpen(false)} setSection={setSection} />}
 
-      <Sidebar section={section} setSection={setSection} progress={progress} user={user}
+      <Sidebar section={section} setSection={setSection} progress={progress} user={user} userRole={userRole}
                onLogin={() => setAuthView("login")} onSignup={() => setAuthView("signup")} onLogout={handleLogout} />
-      <BottomNav section={section} setSection={setSection} />
+      <BottomNav section={section} setSection={setSection} userRole={userRole} />
 
       <div className="main-wrap" style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         <TopBar setSearchOpen={setSearchOpen} section={section} setSection={setSection}
