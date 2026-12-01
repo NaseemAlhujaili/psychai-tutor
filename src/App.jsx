@@ -5971,11 +5971,11 @@ function EducatorDashboard({ user }) {
               {/* Progress grid — 5 modules */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8 }}>
                 {[
-                  { label: "Cases", value: s.cases, total: 24,   color: ACCENT,  icon: "🩺", sub: null },
-                  { label: "OSCE",  value: s.osce,  total: 3,    color: PURPLE,  icon: "🎭", sub: null },
-                  { label: "MSE",   value: s.mse,   total: 6,    color: TEAL,    icon: "🧠", sub: null },
-                  { label: "DDx",   value: s.ddx,   total: null, color: AMBER,   icon: "🔍", sub: null },
-                  { label: "MCQ",   value: s.mcqTotal > 0 ? `${s.mcqPct}%` : "—", total: null, color: s.mcqTotal === 0 ? "#94a3b8" : s.mcqPct >= 70 ? TEAL : s.mcqPct >= 50 ? AMBER : "#DC2626", icon: "📝", sub: s.mcqTotal > 0 ? `${s.mcqCorrect}/${s.mcqTotal}` : "not started" },
+                  { label: "Cases", value: s.cases, total: 24,   color: ACCENT,  icon: "🩺", sub: null, pct: Math.min((s.cases/24)*100,100) },
+                  { label: "OSCE",  value: s.osce,  total: 3,    color: PURPLE,  icon: "🎭", sub: null, pct: Math.min((s.osce/3)*100,100) },
+                  { label: "MSE",   value: s.mse,   total: 6,    color: TEAL,    icon: "🧠", sub: null, pct: Math.min((s.mse/6)*100,100) },
+                  { label: "DDx",   value: s.ddx,   total: null, color: AMBER,   icon: "🔍", sub: null, pct: Math.min(s.ddx*10,100) },
+                  { label: "MCQ",   value: s.mcqTotal > 0 ? `${s.mcqPct}%` : "—", total: null, color: s.mcqTotal === 0 ? "#94a3b8" : s.mcqPct >= 70 ? TEAL : s.mcqPct >= 50 ? AMBER : "#DC2626", icon: "📝", sub: s.mcqTotal > 0 ? `${s.mcqCorrect}/${s.mcqTotal}` : "not started", pct: s.mcqPct || 0 },
                 ].map(m => (
                   <div key={m.label} style={{ background: "#F8FAFC", borderRadius: 9, padding: "8px 6px", textAlign: "center" }}>
                     <div style={{ fontSize: 16 }}>{m.icon}</div>
@@ -5984,9 +5984,9 @@ function EducatorDashboard({ user }) {
                     </div>
                     <div style={{ fontSize: 10, color: "#64748b" }}>{m.label}</div>
                     {m.sub && <div style={{ fontSize: 9, color: "#94a3b8", marginTop: 2 }}>{m.sub}</div>}
-                    {m.total && <div style={{ marginTop: 4, height: 3, background: "#E8EEF4", borderRadius: 99 }}>
-                      <div style={{ width: `${Math.min((m.value/m.total)*100,100)}%`, height: "100%", background: m.color, borderRadius: 99 }} />
-                    </div>}
+                    <div style={{ marginTop: 4, height: 3, background: "#E8EEF4", borderRadius: 99 }}>
+                      <div style={{ width: `${m.pct}%`, height: "100%", background: m.color, borderRadius: 99 }} />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -6872,9 +6872,8 @@ export default function App() {
     setShowRolePicker(false);
     if (role === "educator") {
       setSection("educator");
-    } else {
-      setShowCodePrompt(true);
     }
+    // Students: code entry is optional, available on Home page
   }
 
   async function submitStudentCode() {
