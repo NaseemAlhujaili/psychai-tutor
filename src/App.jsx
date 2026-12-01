@@ -6215,49 +6215,103 @@ function Sidebar({ section, setSection, progress, user, userRole, onLogin, onSig
 }
 
 function BottomNav({ section, setSection, userRole }) {
-  const items = NAV_ITEMS.filter(i => i.id !== "educator").slice(0, 8);
+  const [showMore, setShowMore] = useState(false);
+
+  // Main 5 tabs always visible
+  const mainItems = [
+    { id: "home",     label: "Home",   icon: "⊞" },
+    { id: "cases",    label: "Cases",  icon: "🩺" },
+    { id: "osce",     label: "OSCE",   icon: "🎭" },
+    { id: "mcq",      label: "MCQ",    icon: "📝" },
+    { id: "more",     label: "More",   icon: "⋯"  },
+  ];
+
+  // "More" drawer items
+  const moreItems = [
+    { id: "mse",      label: "MSE Trainer",     icon: "🧠" },
+    { id: "ddx",      label: "Differential Dx", icon: "🔍" },
+    { id: "ref",      label: "Reference",       icon: "📚" },
+    { id: "analytics",label: "Analytics",       icon: "📊" },
+    { id: "profile",  label: "My Profile",      icon: "👤" },
+    { id: "feedback", label: "Feedback",        icon: "⭐" },
+    ...(userRole === "educator" ? [{ id: "educator", label: "Educator", icon: "🏫" }] : []),
+  ];
+
+  const moreActive = moreItems.some(i => i.id === section);
+
   return (
-    <nav className="bottom-nav" style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "#fff", borderTop: "1px solid #E8EEF4", display: "flex", zIndex: 300, boxShadow: "0 -4px 20px rgba(0,0,0,.08)" }}>
-      {items.map(item => {
-        const active = section === item.id;
-        return (
-          <button key={item.id} onClick={() => setSection(item.id)}
-            style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "8px 2px", background: "none", border: "none", cursor: "pointer", color: active ? ACCENT : "#94a3b8", fontFamily: "inherit", gap: 2 }}>
-            <span style={{ fontSize: 20 }}>{item.icon}</span>
-            <span style={{ fontSize: 9.5, fontWeight: active ? 700 : 400, letterSpacing: .2 }}>{item.shortLabel}</span>
-            {active && <span style={{ width: 18, height: 3, borderRadius: 99, background: ACCENT, marginTop: 1 }} />}
-          </button>
-        );
-      })}
-      {/* Feedback in-app tab */}
-      <button
-        onClick={() => setSection("feedback")}
-        style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "8px 2px", background: "none", border: "none", cursor: "pointer", color: section === "feedback" ? ACCENT : "#94a3b8", fontFamily: "inherit", gap: 2 }}
-      >
-        <span style={{ fontSize: 20 }}>📝</span>
-        <span style={{ fontSize: 9.5, letterSpacing: .2 }}>Feedback</span>
-        {section === "feedback" && <span style={{ width: 18, height: 3, borderRadius: 99, background: ACCENT, marginTop: 1 }} />}
-      </button>
-    </nav>
+    <>
+      {/* More drawer overlay */}
+      {showMore && (
+        <div onClick={() => setShowMore(false)}
+          style={{ position:"fixed", inset:0, zIndex:290, background:"rgba(0,0,0,.35)" }}>
+          <div onClick={e => e.stopPropagation()}
+            style={{ position:"absolute", bottom:64, left:0, right:0, background:"#fff", borderTop:"1px solid #E8EEF4", borderRadius:"16px 16px 0 0", padding:"12px 8px 8px", display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:4 }}>
+            {moreItems.map(item => {
+              const active = section === item.id;
+              return (
+                <button key={item.id} onClick={() => { setSection(item.id); setShowMore(false); }}
+                  style={{ display:"flex", flexDirection:"column", alignItems:"center", padding:"10px 4px", background: active ? ACCENT_LIGHT : "transparent", border:"none", borderRadius:10, cursor:"pointer", color: active ? ACCENT : "#374151", fontFamily:"inherit", gap:4 }}>
+                  <span style={{ fontSize:22 }}>{item.icon}</span>
+                  <span style={{ fontSize:10, fontWeight: active ? 700 : 400 }}>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Bottom nav bar */}
+      <nav className="bottom-nav" style={{ position:"fixed", bottom:0, left:0, right:0, background:"#fff", borderTop:"1px solid #E8EEF4", display:"flex", zIndex:300, boxShadow:"0 -4px 20px rgba(0,0,0,.08)", height:62 }}>
+        {mainItems.map(item => {
+          const isMore = item.id === "more";
+          const active = isMore ? (showMore || moreActive) : section === item.id;
+          return (
+            <button key={item.id}
+              onClick={() => isMore ? setShowMore(v => !v) : (setSection(item.id), setShowMore(false))}
+              style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"6px 2px", background:"none", border:"none", cursor:"pointer", color: active ? ACCENT : "#94a3b8", fontFamily:"inherit", gap:3, position:"relative" }}>
+              <span style={{ fontSize:22 }}>{item.icon}</span>
+              <span style={{ fontSize:10, fontWeight: active ? 700 : 400, letterSpacing:.2 }}>{item.label}</span>
+              {active && <span style={{ position:"absolute", top:0, left:"50%", transform:"translateX(-50%)", width:28, height:3, borderRadius:"0 0 3px 3px", background:ACCENT }} />}
+            </button>
+          );
+        })}
+      </nav>
+    </>
   );
 }
 
 function TopBar({ setSearchOpen, section, setSection, user, onLogin, onLogout }) {
-  const current = NAV_ITEMS.find(n => n.id === section);
+  const current = NAV_ITEMS.find(n => n.id === section) || { icon:"⊞", label:"Dashboard" };
+  const isHome = section === "home";
   return (
-    <header style={{ height:56, background:"#fff", borderBottom:"1px solid #E8EEF4", display:"flex", alignItems:"center", padding:"0 1.25rem", gap:12, position:"sticky", top:0, zIndex:150, boxShadow:"0 1px 4px rgba(0,0,0,.04)" }}>
-      <span style={{ fontSize:20 }}>{current?.icon}</span>
-      <span style={{ fontWeight:700, fontSize:16, color:ACCENT_DARK, flex:1, fontFamily:"Georgia,serif" }}>{current?.label}</span>
-      <button onClick={() => setSearchOpen(true)} style={{ display:"flex", alignItems:"center", gap:8, background:"#F0F4F8", border:"1px solid #E8EEF4", borderRadius:9, padding:"7px 14px", cursor:"pointer", color:"#64748b", fontSize:13, fontFamily:"inherit" }}>
-        🔍 <span className="hide-mobile">Search topics, cases, drugs…</span>
-        <span style={{ background:"#E8EEF4", borderRadius:5, padding:"1px 6px", fontSize:11, color:"#94a3b8" }}>⌘K</span>
+    <header style={{ height:56, background:"#fff", borderBottom:"1px solid #E8EEF4", display:"flex", alignItems:"center", padding:"0 1rem", gap:10, position:"sticky", top:0, zIndex:150, boxShadow:"0 1px 4px rgba(0,0,0,.04)" }}>
+
+      {/* Back button — mobile only, hidden on desktop */}
+      {!isHome && (
+        <button onClick={() => setSection("home")}
+          className="mobile-only"
+          style={{ display:"flex", alignItems:"center", justifyContent:"center", width:36, height:36, background:"#F0F4F8", border:"1px solid #E8EEF4", borderRadius:9, cursor:"pointer", color:ACCENT_DARK, fontSize:18, flexShrink:0 }}>
+          ←
+        </button>
+      )}
+
+      <span style={{ fontSize:20 }}>{current.icon}</span>
+      <span style={{ fontWeight:700, fontSize:16, color:ACCENT_DARK, flex:1, fontFamily:"Georgia,serif", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.label}</span>
+
+      <button onClick={() => setSearchOpen(true)} style={{ display:"flex", alignItems:"center", gap:8, background:"#F0F4F8", border:"1px solid #E8EEF4", borderRadius:9, padding:"7px 12px", cursor:"pointer", color:"#64748b", fontSize:13, fontFamily:"inherit", flexShrink:0 }}>
+        🔍 <span className="hide-mobile">Search…</span>
+        <span className="hide-mobile" style={{ background:"#E8EEF4", borderRadius:5, padding:"1px 6px", fontSize:11, color:"#94a3b8" }}>⌘K</span>
       </button>
+
       {user ? (
-        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:6, background:"#F1F5F9", border:"1px solid #E8EEF4", borderRadius:8, padding:"6px 12px", cursor:"pointer", color:"#64748b", fontSize:12, fontFamily:"inherit" }}>
-          <span>👤</span><span className="hide-mobile" style={{ maxWidth:120, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{user.email}</span><span style={{ fontSize:10, color:"#94a3b8" }}>Sign out</span>
+        <button onClick={onLogout} style={{ display:"flex", alignItems:"center", gap:6, background:"#F1F5F9", border:"1px solid #E8EEF4", borderRadius:8, padding:"6px 10px", cursor:"pointer", color:"#64748b", fontSize:12, fontFamily:"inherit", flexShrink:0 }}>
+          <span>👤</span>
+          <span className="hide-mobile" style={{ maxWidth:110, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{user.email}</span>
+          <span style={{ fontSize:10, color:"#94a3b8" }}>↩</span>
         </button>
       ) : (
-        <button onClick={onLogin} style={{ display:"flex", alignItems:"center", gap:6, background:ACCENT, border:"none", borderRadius:8, padding:"7px 14px", cursor:"pointer", color:"#fff", fontSize:13, fontWeight:600, fontFamily:"inherit" }}>
+        <button onClick={onLogin} style={{ display:"flex", alignItems:"center", gap:6, background:ACCENT, border:"none", borderRadius:8, padding:"7px 14px", cursor:"pointer", color:"#fff", fontSize:13, fontWeight:600, fontFamily:"inherit", flexShrink:0 }}>
           Log In
         </button>
       )}
@@ -6675,6 +6729,9 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [userRole, setUserRole]   = useState(null); // "student" | "educator" | null
   const [showRolePicker, setShowRolePicker] = useState(false);
+  const [showCodePrompt, setShowCodePrompt] = useState(false); // for students after role select
+  const [studentCode, setStudentCode] = useState("");
+  const [studentCodeMsg, setStudentCodeMsg] = useState("");
   const [progress, setProgress]   = useState({
     cases: { completed: [] },
     osce:  { completed: [] },
@@ -6771,7 +6828,25 @@ export default function App() {
     await supabase.from("profiles").update({ role, role_chosen: true }).eq("id", user.id);
     setUserRole(role);
     setShowRolePicker(false);
-    if (role === "educator") setSection("educator");
+    if (role === "educator") {
+      setSection("educator");
+    } else {
+      // Student: show optional code prompt
+      setShowCodePrompt(true);
+    }
+  }
+
+  async function submitStudentCode() {
+    if (!studentCode.trim()) { setShowCodePrompt(false); return; }
+    const code = studentCode.trim().toUpperCase();
+    const { data: ic } = await supabase.from("invite_codes").select("educator_id").eq("code", code).single();
+    if (!ic) { setStudentCodeMsg("❌ كود غير صحيح، تحقق من أستاذك"); return; }
+    if (ic.educator_id === user.id) { setStudentCodeMsg("❌ لا يمكنك إضافة كودك الخاص"); return; }
+    const { error } = await supabase.from("educator_students").insert({
+      educator_id: ic.educator_id, student_id: user.id, invite_code: code
+    });
+    if (error && error.code !== "23505") { setStudentCodeMsg("❌ " + error.message); return; }
+    setShowCodePrompt(false);
   }
 
   // ── Persist progress to Supabase (debounced via useEffect) ────
@@ -6868,6 +6943,32 @@ export default function App() {
     );
   }
 
+  // ── Student code prompt (after role select) ──────────────────
+  if (showCodePrompt && user) {
+    return (
+      <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:BG, padding:"1.5rem" }}>
+        <div style={{ background:"#fff", borderRadius:18, border:"1px solid #E8EEF4", padding:"2.5rem 2rem", maxWidth:380, width:"100%", boxShadow:"0 8px 40px rgba(0,0,0,.08)", textAlign:"center" }}>
+          <div style={{ fontSize:44, marginBottom:12 }}>🔗</div>
+          <div style={{ fontFamily:"Georgia,serif", fontSize:20, fontWeight:700, color:ACCENT_DARK, marginBottom:8 }}>عندك كود من أستاذك؟</div>
+          <div style={{ fontSize:13, color:"#64748b", marginBottom:"1.5rem", lineHeight:1.6 }}>أدخل الكود عشان يتابع أستاذك تقدمك. لو ما عندك كود تقدر تتخطى.</div>
+          <input
+            value={studentCode}
+            onChange={e => { setStudentCode(e.target.value.toUpperCase()); setStudentCodeMsg(""); }}
+            placeholder="مثال: AB12CD"
+            style={{ ...S.input, textAlign:"center", fontSize:20, fontWeight:700, letterSpacing:4, marginBottom:8, fontFamily:"monospace" }}
+          />
+          {studentCodeMsg && <div style={{ fontSize:13, color:"#DC2626", marginBottom:8 }}>{studentCodeMsg}</div>}
+          <div style={{ display:"flex", gap:10, marginTop:12 }}>
+            <button onClick={() => setShowCodePrompt(false)}
+              style={{ ...S.btn("outline"), flex:1, fontSize:13 }}>تخطى</button>
+            <button onClick={submitStudentCode}
+              style={{ ...S.btn(), flex:1, fontSize:13 }}>ربط ✓</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const props = { progress, setProgress, setSection, user };
 
   const renderSection = () => {
@@ -6918,10 +7019,13 @@ export default function App() {
           .main-wrap{margin-left:0!important;}
           .main-pad{padding-bottom:80px!important;}
           h2{font-size:18px!important;}
+          .hide-mobile{display:none!important;}
+          .mobile-only{display:flex!important;}
         }
         @media(min-width:701px){
           .bottom-nav{display:none!important;}
           .main-wrap{margin-left:${SIDEBAR_W}px;}
+          .mobile-only{display:none!important;}
         }
         @media print{
           .sidebar,.bottom-nav{display:none!important;}
