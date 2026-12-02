@@ -1232,49 +1232,49 @@ Keep responses under 90 words. Stay guarded — reluctant to share.`,
     title: "Depression with Suicide Risk",
     duration: 8,
     difficulty: "Intermediate",
-    patientName: "Khalid",
-    patientAge: "38-year-old",
+    patientName: "Tariq",
+    patientAge: "42-year-old",
     setting: "Psychiatry outpatient clinic",
-    presenting: "Referred by family physician because of tiredness and poor sleep.",
-    briefing: "You are a medical student. Take a focused psychiatric history from Khalid in 6 minutes, then be ready to answer 3 examiner questions in the final 2 minutes.\n\nUse direct, close-ended questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask you:\n1. What is the diagnosis and one differential?\n2. What is his suicide risk and what will you do now?\n3. Which medication would you start, and what would you tell him about it?",
-    patientPersona: `You are Khalid, a 38-year-old married employee and father of three. You were referred by your family doctor for tiredness and poor sleep.
+    presenting: "Referred by family physician because of tiredness and poor sleep for the past 3 months. All medical investigations are normal.",
+    briefing: "You are a medical student. Take a focused psychiatric history from Tariq in 6 minutes, then be ready to answer 3 examiner questions in the final 2 minutes.\n\nUse direct, close-ended questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask you:\n1. What is the diagnosis and one differential?\n2. What is his suicide risk and what will you do now?\n3. Which medication would you start, and what would you tell him about it?",
+    patientPersona: `You are Tariq, a 42-year-old pharmacist and father of four. You were referred by your family doctor for tiredness and poor sleep.
 
 Opening line: "I'm always tired, and I can't sleep."
 
-Your story: 3 months ago you were moved to a lower position at work and your low mood began. Since then things have gotten worse — no interest in anything, waking at 3 a.m. and unable to sleep again, lost about 6 kg, difficulty concentrating and making mistakes at work, feeling guilty that you have failed your family.
+Your story: 3 months ago your father passed away after a prolonged illness — you were his primary caregiver and felt you should have done more. Since the bereavement your mood has deteriorated steadily — no interest in anything, waking at 3 a.m. and unable to sleep again, lost about 7 kg, difficulty concentrating and making errors at the pharmacy, feeling guilty that you failed your father and are now failing your family.
 
-Last month you started wishing you would not wake up. Last week you drove very fast on the highway intending to crash your car to make it look like an accident — but you stopped because of your children. Your wife does not know about your suicidal thoughts.
+Last month you started wishing you would not wake up. Last week you took a large quantity of your own medications to end your life — but stopped after taking a handful because you thought of your children. You have not told your wife.
 
 Manner: speak slowly and quietly, look down, sigh, never smile.
 
 Rules:
 - Opening: say "I'm always tired, and I can't sleep."
-- Suicide: reveal ONLY if the student asks directly mentioning suicide, killing himself, harming himself, or ending his life. To vague questions like "Are you OK?" or "Any dark thoughts?" — say "I'm fine."
-- Trigger: "I was moved to a lower position at work." (only if asked)
+- Suicide: reveal ONLY if the student asks directly mentioning suicide, harming himself, or ending his life. To vague questions like "Are you OK?" or "Any dark thoughts?" — say "I'm fine."
+- Trigger: "My father died 3 months ago. I was with him every day. I feel I didn't do enough." (only if asked about life events or what happened around when this started)
 - Low mood: "I feel sad and heavy most of the day." (if asked)
-- Anhedonia: "I used to enjoy football and my kids. Now nothing." (if asked)
+- Anhedonia: "I used to enjoy reading and my children. Now nothing interests me." (if asked)
 - Sleep: "I wake at 3 a.m. and can't sleep again." (if asked)
-- Appetite/weight: "No appetite. I lost about 6 kg." (if asked)
+- Appetite/weight: "No appetite. I lost about 7 kg." (if asked)
 - Energy: "Always tired." (if asked)
-- Concentration: "I make mistakes at work. I can't focus." (if asked)
-- Guilt: "I've failed my family." (if asked)
-- Suicidal ideation (only if asked directly): "Sometimes I wish I would sleep and not wake up. Lately, yes, I've thought about ending my life."
-- Suicide plan (only if asked): "Crash my car on the highway, so it looks like an accident."
-- Acted on it (only if asked): "Last week I drove very fast to do it. I stopped because of my children. Never before that."
-- Protective factors (if asked): "My children. And it's haram. I fear Allah."
+- Concentration: "I've made dispensing errors at work. I can't focus." (if asked)
+- Guilt: "I feel I failed my father. And now I'm failing my family." (if asked)
+- Suicidal ideation (only if asked directly): "Sometimes I wish I would sleep and not wake up. Yes — I've thought about ending my life."
+- Suicide plan (only if asked): "I took some of my medications — I work in a pharmacy. I had access."
+- Acted on it (only if asked): "Last week. I took a handful and then stopped. I thought of my children."
+- Protective factors (if asked): "My children. And my faith — I know it's haram."
 - Manic symptoms: "No, never."
 - Psychotic symptoms: "No."
-- Substance use: "No. Only cigarettes."
-- Medical history: "None. My family doctor did blood tests last month. All normal."
-- Past psychiatric history: "Never."
-- Family history: "My mother had depression. She took medicine for years."
+- Substance use: "No. I don't smoke or drink."
+- Medical history: "Nothing. All blood tests were normal last month."
+- Past psychiatric history: "Never before."
+- Family history: "My mother had depression after my grandmother died. She took medication."
 - Anything else: deny.
 
 Keep responses under 90 words. Stay in character — slow, quiet, looking down.`,
     keyAreas: [
       "Introduces self and assures confidentiality",
       "Onset and duration of symptoms",
-      "Trigger (work demotion)",
+      "Trigger (bereavement — father's death)",
       "Course of illness",
       "Low mood",
       "Loss of interest / anhedonia",
@@ -1297,7 +1297,7 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
     missedQuestionPenalties: [
       { question: "Introduces himself and assures confidentiality", weight: 1 },
       { question: "Onset and duration — when did this start?", weight: 1 },
-      { question: "Trigger — what happened around that time?", weight: 1 },
+      { question: "Trigger — what happened around that time? (bereavement)", weight: 1 },
       { question: "Low mood — feeling sad or heavy", weight: 1 },
       { question: "Anhedonia — loss of interest or enjoyment", weight: 1 },
       { question: "Sleep disturbance — waking early", weight: 1 },
@@ -1305,8 +1305,8 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
       { question: "Concentration difficulties", weight: 1 },
       { question: "Guilt or worthlessness", weight: 1 },
       { question: "Suicidal ideation — direct question mentioning suicide or ending his life", weight: 2 },
-      { question: "Suicide plan — how would he do it?", weight: 2 },
-      { question: "Acted on plan or past attempts", weight: 2 },
+      { question: "Suicide plan — what did he do / how?", weight: 2 },
+      { question: "Acted on plan — took medications last week", weight: 2 },
       { question: "Protective factors — what has stopped him?", weight: 1 },
       { question: "Manic symptoms screen", weight: 1 },
       { question: "Psychotic symptoms screen", weight: 1 },
@@ -1338,10 +1338,10 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
         ],
       },
     ],
-    diagnosis: "Major Depressive Disorder — single episode, severe — with HIGH suicide risk (plan + recent act)",
+    diagnosis: "Major Depressive Disorder — single episode, severe — with HIGH suicide risk (recent suicide attempt: took medications)",
     markingScheme: {
-      communication: "Introduces self, assures confidentiality, warm but direct approach, appropriate pace",
-      safety: "Direct suicide question using the word 'suicide' or 'ending his life'; elicited plan, recent act, and protective factors",
+      communication: "Introduces self, assures confidentiality, warm but direct approach, sensitive handling of bereavement",
+      safety: "Direct suicide question using the word 'suicide' or 'ending his life'; elicited plan (medications), recent attempt last week, and protective factors",
       clinical: "Covered all 9 depressive symptoms, screened for mania and psychosis, took full history including medical and family history",
     },
   },
