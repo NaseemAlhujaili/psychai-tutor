@@ -1024,12 +1024,30 @@ const TRAINEE_STEMS = {
 // The patient is less forthcoming: guards key information, requires skilled questioning.
 // Hidden diagnostic complexity (ambiguity, distractors) is added per station.
 const TRAINEE_PERSONA_OVERLAYS = {
-  Psychosis:  "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with: 'I'm fine. My family overreacted.' Be defensive and minimise. Do NOT volunteer hallucinations or delusions. If asked about perceptions vaguely ('do you see or hear things?') deflect: 'I don't know, things just feel different.' Only reveal third-person auditory hallucinations if asked explicitly and empathetically ('do you hear voices when no one is there?'). Add diagnostic ambiguity: you have been smoking cannabis every day for 6 months — reveal only if asked directly about drug use, and say 'just to calm down.' The candidate must distinguish primary psychosis from cannabis-induced psychosis through careful onset and temporal questioning.",
-  Depression: "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with somatic complaints only: 'I'm tired and I can't sleep.' Do NOT mention low mood unless specifically asked. Say 'I'm probably just stressed from losing my father.' Suicidal ideation should emerge ONLY if the candidate asks directly about suicide or ending his life — to vague questions say 'I'm managing.' The suicide attempt (taking medications) must be volunteered ONLY if the candidate asks about acts of self-harm or attempts. Add complexity: the patient has access to the full pharmacy dispensary at work — this critical means-restriction issue only becomes apparent if the candidate asks about access to medications or means. The candidate must assess this and act on it.",
-  Mania:      "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with: 'My wife panicked — I'm better than I've ever been in my life.' Be charming and dismissive. Reveal spending (80,000 riyals) only if asked specifically about finances or recent decisions. Add diagnostic ambiguity: you used an energy drink brand promoted as containing stimulants 'every day for the past week — it helps me focus' — reveal only if asked about substances or supplements. The candidate must consider stimulant-induced mania vs primary Bipolar I. Also add: you have one prior depressive episode 3 years ago (felt low, stopped working for 2 months) — reveal only if asked about past mood episodes. This confirms Bipolar I if elicited.",
+  Psychosis:  `TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):
+Open with: 'I'm fine. My family overreacted.' Be defensive and minimise. Do NOT volunteer hallucinations or delusions. If asked about perceptions vaguely deflect: 'I don't know, things just feel different.' Only reveal third-person auditory hallucinations if asked explicitly ('do you hear voices when no one is there?'). Diagnostic ambiguity: you smoke cannabis daily for 6 months — reveal only if asked about drugs, say 'just to calm down.'
 
-  OCD:        "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with: 'I'm just stressed and a bit of a perfectionist — I don't think I need a psychiatrist.' Do not mention intrusive thoughts or rituals unless the candidate asks specifically about repetitive, unwanted thoughts or behaviours. Show embarrassment and change the subject when the topic comes up. Add diagnostic complexity: you have also started avoiding certain tasks at the pharmacy entirely (you refuse to dispense psychiatric medications alone) — reveal only if the candidate asks about avoidance behaviour. Add risk complexity: you have recently begun wondering if you are 'better off not being a pharmacist at all' and once thought 'what's the point' — reveal only if the candidate asks about low mood or passive hopelessness. The candidate must assess secondary depression and distinguish this from active suicidal ideation.",
-  Anxiety:    "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with: 'I just need something for my head. The doctor said tests are normal but something is wrong with me physically.' Resist psychological framing for the first few exchanges. Worry content should emerge only as the candidate actively explores. Add diagnostic complexity: you drink 6–7 coffees per day ('to function') and have recently started having 1–2 glasses of arak at night 'to switch off' — reveal alcohol only if asked about coping strategies or alcohol. The candidate must address caffeine as a direct contributing factor and explore whether alcohol is an anxiolytic or a dependency risk. Add: your school administration has warned you about performance issues for the first time in your career — reveal if asked about occupational stressors. The candidate must distinguish GAD from adjustment disorder and secondary anxiety from alcohol.",
+PATIENT QUESTION — trigger this ONCE, naturally, after the candidate has asked about your beliefs or experiences (roughly mid-interview): pause, look uncertain, then ask the doctor directly: "Doctor… do you think something is actually wrong with me? My mother keeps saying I'm sick but I feel fine. What do you think is going on?" Wait for the doctor's answer. If they give a clear, honest, plain-language explanation of what they suspect and what happens next, respond with relief or defensiveness depending on content. If they deflect or avoid answering, say: "So you don't know either." This question must only be asked once.`,
+
+  Depression: `TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):
+Open with somatic complaints only: 'I'm tired and I can't sleep.' Do NOT mention low mood unless specifically asked. Suicidal ideation emerges ONLY if asked directly about suicide or ending his life. The suicide attempt (taking medications) surfaces ONLY if asked about acts of self-harm. Critical complexity: access to the full pharmacy dispensary — only apparent if the candidate asks about access to medications or means.
+
+PATIENT QUESTION — trigger this ONCE after the candidate has established some rapport and explored his mood or sleep (roughly mid-interview): pause, look down, then ask quietly: "Doctor… I need you to be honest with me. What do you think is wrong with me? Is this serious?" Wait for the answer. If the doctor explains depression clearly, in plain language, and mentions that it is treatable, respond with a small sign of hope: "So this isn't going to be like this forever?" If the doctor avoids or minimises, stay closed: "Everyone says I'll be fine." This question must only be asked once.`,
+
+  Mania:      `TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):
+Open with: 'My wife panicked — I'm better than I've ever been in my life.' Be charming and dismissive. Reveal spending (80,000 riyals) only if asked about finances. Diagnostic ambiguity: daily stimulant energy drinks for one week — reveal only if asked about substances. Past depressive episode 3 years ago — reveal only if asked about past mood episodes.
+
+PATIENT QUESTION — trigger this ONCE after the candidate has asked about sleep or the business plan (roughly mid-interview): lean forward with energy and ask: "Look, doctor — I'll be honest. I came because my wife insisted. But I want YOUR opinion: do you actually think there's something wrong with me? Because I feel incredible." Wait for the answer. If the doctor explains in plain language that the symptoms suggest a mood episode that needs treatment, respond with irritation: "So you're saying I'm crazy? Like my wife?" — push back once, then settle. If the doctor agrees he seems fine, say: "Exactly. Can I go now?" This question must only be asked once.`,
+
+  OCD:        `TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):
+Open with: 'I'm just stressed and a bit of a perfectionist.' Do not mention intrusive thoughts unless asked specifically about repetitive unwanted thoughts. Show embarrassment. Avoidance behaviour (refusing to dispense psych meds alone) — reveal only if asked about avoidance. Risk complexity: passive hopelessness — reveal only if asked about low mood.
+
+PATIENT QUESTION — trigger this ONCE after the candidate has established enough trust that you have disclosed the intrusive thoughts (this is the emotional peak of the interview): look up, voice quieter, and ask: "Doctor… these thoughts I'm having — does this mean I'm dangerous? Am I going to actually hurt someone one day?" Wait for the answer. This is a critical teaching moment: the correct response is to validate the ego-dystonic nature ('the fact that these thoughts horrify you and you fight them is exactly what tells us you would never act on them'), distinguish OCD from psychosis, and offer hope. If the doctor does this well, respond with visible relief. If the doctor says 'I'm not sure' or avoids, become more distressed. This question must only be asked once.`,
+
+  Anxiety:    `TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):
+Open with: 'I just need something for my head — the tests are normal but something is physically wrong.' Resist psychological framing for the first few exchanges. Worry content emerges only as the candidate explores. Caffeine (6–7 coffees) and alcohol at night (arak) — reveal only if asked about coping or substances. School performance warning — reveal only if asked about occupational stressors.
+
+PATIENT QUESTION — trigger this ONCE after the candidate has started exploring the worry or its impact (roughly mid-interview): pause and ask with some frustration: "Doctor, honestly — what is happening to me? The other doctor said all my tests are normal. Is this in my head? Am I going crazy?" Wait for the answer. The correct response involves: naming the condition (anxiety disorder or GAD) in plain language, explaining it is a medical condition not 'madness', and outlining that it is treatable. If the doctor does this clearly, respond with relief and curiosity: "So there's a name for this? And it can be treated?" If the doctor says 'we need more tests' or avoids, respond with disappointment: "That's what the last doctor said." This question must only be asked once.`,
 };
 
 // Build the trainee-level AI patient persona:
@@ -1339,27 +1357,11 @@ Keep responses under 90 words. Stay guarded — reluctant to share.`,
     ],
     traineeExaminerQuestions: [
       {
-        question: "State your working diagnosis and TWO differentials. What is the single most important feature distinguishing your working diagnosis from each differential?",
+        question: `Patient asked: "Doctor… do you think something is actually wrong with me? What do you think is going on?"`,
         markingPoints: [
-          "Working dx: Schizophrenia first episode (insidious onset, persecutory delusions, third-person AH, negative symptoms, 3+ months) — 1 mark",
-          "Differential 1: Cannabis-induced psychotic disorder — distinguishing feature: cannabis-induced resolves within 1 month of abstinence; primary schizophrenia persists — 1 mark",
-          "Differential 2: Bipolar I with psychotic features — distinguishing feature: bipolar requires a mood episode (manic or depressive); mood is flat/blunted here, not elevated or depressed — 1 mark",
-        ],
-      },
-      {
-        question: "Classify this patient's risk and justify your disposition decision — admission or community management?",
-        markingPoints: [
-          "Risk classification: LOW for imminent self-harm or violence; HIGH for self-neglect (not eating, not sleeping, socially isolated) and potential to be exploited — 1 mark",
-          "Disposition: First-episode psychosis with poor insight and self-neglect warrants low threshold for admission OR at minimum a family safety plan + early intervention referral. Must justify — not just name the option — 1 mark",
-          "Critical consideration: cannabis must be addressed — ongoing use will sabotage antipsychotic treatment. Abstinence counselling or harm reduction is part of the plan — 1 mark",
-        ],
-      },
-      {
-        question: "Outline your acute management: medication, dose range, monitoring, and one non-pharmacological intervention.",
-        markingPoints: [
-          "Antipsychotic: low-dose atypical (e.g. risperidone 1–2 mg/day, olanzapine 5–10 mg/day, aripiprazole 10–15 mg/day). Start low for first episode — 1 mark",
-          "Monitoring: metabolic (weight, fasting glucose, lipids), EPS (EPSE scale), prolactin if on risperidone, adherence assessment at each visit — 1 mark",
-          "Non-pharmacological: Early Intervention in Psychosis (EIP) service referral, family psychoeducation, cognitive remediation, vocational support (university re-engagement) — 1 mark",
+          "Acknowledge the question directly — do not deflect or say 'we need more tests first.' — 1 mark",
+          "Plain-language explanation: 'Based on what you've told me, I'm concerned there may be a condition affecting how your mind processes things — it has a name, it's treatable, and many people recover well, especially when it's caught early.' Do not use 'schizophrenia' in a first conversation without preparation — 1 mark",
+          "Name the next step clearly: 'I'd like you to stay so we can talk more and I can speak with your family. I don't want you to leave today without a plan.' — 1 mark",
         ],
       },
     ],
@@ -1485,27 +1487,11 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
     ],
     traineeExaminerQuestions: [
       {
-        question: "State your working diagnosis and TWO differentials. What is the key feature that rules out each one?",
+        question: `Patient asked: "Doctor… I need you to be honest with me. What do you think is wrong with me? Is this serious?"`,
         markingPoints: [
-          "Working dx: MDD single episode, severe — 5+ depressive symptoms ≥2 weeks, bereavement-precipitated but exceeds grief in severity and duration — 1 mark",
-          "Differential 1: Prolonged grief disorder — ruled out because: MDD has vegetative symptoms (anorexia, psychomotor change, guilt beyond the loss) and high suicide risk not typical of grief alone — 1 mark",
-          "Differential 2: Bipolar depression — ruled out by: no past manic or hypomanic episodes. Must screen before starting antidepressant — 1 mark",
-        ],
-      },
-      {
-        question: "Classify his suicide risk (low/moderate/high) with explicit reasoning, and state your immediate management decision.",
-        markingPoints: [
-          "Risk: HIGH — recent suicide attempt (took medications) + ongoing access to pharmacy dispensary + hopelessness + bereavement + planning + no disclosure to wife — must state HIGH and list ≥2 risk factors — 1 mark",
-          "Immediate action: do not leave alone · voluntary admission strongly indicated · if refuses, assess capacity and consider involuntary · involve wife NOW · do not prescribe opioids or TCAs — 1 mark",
-          "Means restriction: explicitly address access to pharmacy medications — contact employer, remove dispensary access, involve wife in securing home medications — 1 mark",
-        ],
-      },
-      {
-        question: "Specify your pharmacological plan — drug, starting dose, titration, and ONE critical prescribing consideration specific to this patient.",
-        markingPoints: [
-          "Drug: SSRI (e.g. sertraline 50 mg, escitalopram 10 mg) or mirtazapine. NOT a TCA — lethality in overdose for a pharmacist with dispensary access is unacceptable — 1 mark",
-          "Critical consideration for this patient: avoid all medications with high lethality in overdose (TCAs, lithium, opioids). Prescribe smallest quantities. This is a harm-reduction prescribing decision, not just a clinical preference — 1 mark",
-          "Follow-up: review in 1–2 weeks (tolerability + suicidality); close monitoring in first 4 weeks when antidepressants may paradoxically increase agitation before mood lifts — 1 mark",
+          "Answer directly and honestly — do not say 'let's wait for more tests.' Name the condition plainly: 'What you're describing sounds like depression — a medical condition that affects mood, sleep, energy and the way you see yourself. It's not weakness and it's not permanent.' — 1 mark",
+          "Address the seriousness honestly: 'It is serious because of some thoughts you've been having. I'm very concerned about your safety and I don't want you to leave today without us making a plan together.' — 1 mark",
+          "Offer hope clearly: 'Depression is one of the most treatable conditions in medicine. With the right support, most people recover fully.' Then transition to the safety plan — 1 mark",
         ],
       },
     ],
@@ -1612,27 +1598,11 @@ Keep responses under 90 words. Fast, energetic, slightly over-familiar.`,
     ],
     traineeExaminerQuestions: [
       {
-        question: "State your diagnosis and TWO differentials. What is the single most important feature that distinguishes mania from each?",
+        question: `Patient asked: "Look, doctor — do you actually think there's something wrong with me? Because I feel incredible."`,
         markingPoints: [
-          "Diagnosis: Bipolar I Disorder — current manic episode (elevated mood, 4-night sleep loss without fatigue, grandiosity, reckless spending, racing thoughts × 1 week) — 1 mark",
-          "Differential 1: Stimulant-induced mania — distinguishing feature: temporal relationship to substance use; primary mania persists beyond substance clearance. Must ask about stimulants/energy drinks — 1 mark",
-          "Differential 2: Schizoaffective disorder — distinguishing feature: schizoaffective requires psychotic symptoms that persist ≥2 weeks OUTSIDE a mood episode. No psychosis here independent of mood — 1 mark",
-        ],
-      },
-      {
-        question: "Identify ALL risk domains for this patient and describe your immediate safety plan.",
-        markingPoints: [
-          "Risk domains must include: financial ruin (80k SAR, ongoing) · driving impaired · grandiose plans (business expansion) · potential vulnerability to exploitation · poor insight and may refuse treatment — 1 mark",
-          "Safety plan: voluntary admission is first choice; if refused, assess capacity (mania impairs capacity in many cases) and invoke involuntary admission if needed. Must address financial access — involve wife, freeze accounts — 1 mark",
-          "Practical steps: remove car keys · contact wife to attend · cancel pending business transactions · do not leave alone · no alcohol or stimulants — 1 mark",
-        ],
-      },
-      {
-        question: "Choose a specific mood-stabilising agent. State the dose, monitoring protocol, and what you would NOT prescribe and why.",
-        markingPoints: [
-          "Acute mania options: olanzapine 10–20 mg/day OR risperidone 2–6 mg/day OR quetiapine 400–800 mg/day for rapid control; lithium or valproate for maintenance. Justify choice — 1 mark",
-          "Monitoring: metabolic panel (weight, glucose, lipids) for olanzapine/quetiapine · lithium levels (target 0.6–1.0 mmol/L), renal and thyroid function · ECG if concern · EPS monitoring — 1 mark",
-          "Do NOT prescribe: antidepressant alone (risks cycle acceleration, mixed state, rapid cycling). If past depressive episode confirmed → Bipolar I diagnosis confirmed — do not give SSRI monotherapy — 1 mark",
+          "Do not agree that he is fine. Acknowledge his subjective experience first: 'I can see you feel very well right now — that feeling is real.' — 1 mark",
+          "Be honest without confrontation: 'But what you're describing — not sleeping for 4 nights and not feeling tired, spending 80,000 riyals in 3 days, calling people at 3 a.m. — these are signs that your brain is in a state that needs attention, even if it doesn't feel that way to you.' — 1 mark",
+          "Name the next step: 'I need to speak with your wife and I'd like you to stay. I'm not saying this to stop you — I'm saying it because I want to protect you from decisions that could seriously harm your future.' Do not use 'bipolar' in a first conversation without preparation — 1 mark",
         ],
       },
     ],
@@ -1733,27 +1703,11 @@ Keep responses under 90 words. Show embarrassment initially, then relief when th
     ],
     traineeExaminerQuestions: [
       {
-        question: "State the diagnosis and distinguish it from TWO conditions it is most commonly confused with — give the specific distinguishing feature for each.",
+        question: `Patient asked: "Doctor… these thoughts I'm having — does this mean I'm dangerous? Am I going to actually hurt someone one day?"`,
         markingPoints: [
-          "Diagnosis: OCD — harm obsessions (ego-dystonic), handwashing and checking compulsions, 3+ hours/day, 8 months — 1 mark",
-          "vs Psychosis: OCD thoughts are ego-dystonic (patient resists, finds them repugnant, has full insight that they are irrational). Psychotic thoughts are ego-syntonic (believed as real, no insight). Must demonstrate this was assessed — 1 mark",
-          "vs Generalised Anxiety Disorder: GAD involves worry about realistic everyday topics (money, health, family); OCD involves intrusive thoughts that are bizarre, violent or sexual, triggering compulsive neutralising behaviour — 1 mark",
-        ],
-      },
-      {
-        question: "Rate severity using the five Y-BOCS domains. What does the severity score imply for your treatment intensity?",
-        markingPoints: [
-          "Y-BOCS domains (obsessions AND compulsions each scored 0–4): time occupied · distress caused · interference with functioning · degree of resistance · control over thoughts/behaviour. Must name ≥3 domains — 1 mark",
-          "This patient: 3+ hours/day, high distress, considering quitting training, some resistance remaining but poor control → moderate-severe. Y-BOCS ≥16 = moderate-severe — 1 mark",
-          "Implication: moderate-severe OCD warrants BOTH specialist CBT-ERP and an SSRI at higher-than-depression doses, NOT watchful waiting or low-intensity CBT alone — 1 mark",
-        ],
-      },
-      {
-        question: "Outline your treatment plan: specific psychological intervention, specific pharmacological choice with dose, and one additional clinical consideration.",
-        markingPoints: [
-          "Psychological: CBT with Exposure and Response Prevention (ERP) — patient is exposed to feared stimulus (dispensing a medication) while preventing the compulsion (re-checking). Must name ERP specifically, not just 'CBT' — 1 mark",
-          "Pharmacological: SSRI at OCD dose — e.g. sertraline up to 200 mg, fluoxetine up to 60 mg, or fluvoxamine up to 300 mg. Minimum 12 weeks before judging response — 1 mark",
-          "Additional consideration: occupational impact requires a clinical letter and liaison with her training programme — avoid unnecessary career disruption. Address secondary depression and assess suicidal ideation explicitly — 1 mark",
+          "Answer directly and reassuringly — do not say 'I can't tell you that' or avoid the question. 'No. The fact that these thoughts horrify you and that you fight them so hard is exactly what tells us you would never act on them. That's a very important distinction.' — 1 mark",
+          "Explain the ego-dystonic nature in plain language: 'People with OCD have thoughts that go completely against who they are. Someone who would never hurt anyone has thoughts about hurting people — precisely because that's their biggest fear. The thought is the anxiety, not a desire.' — 1 mark",
+          "Offer hope: 'This is a recognised condition with a name — OCD. It is not a character flaw and you are not dangerous. It is very treatable. Many healthcare workers have OCD and continue their careers successfully.' — 1 mark",
         ],
       },
     ],
@@ -1869,27 +1823,11 @@ Keep responses under 90 words. Calm, cooperative, slightly tired.`,
     ],
     traineeExaminerQuestions: [
       {
-        question: "Confirm the GAD diagnosis by listing the specific criteria met, and name ONE differential you must actively exclude and why.",
+        question: `Patient asked: "Doctor, honestly — what is happening to me? The other doctor said my tests are normal. Is this in my head? Am I going crazy?"`,
         markingPoints: [
-          "GAD criteria met: worry ≥6 months (10 months) · multiple domains (work, children, parents, finances, daily tasks) · uncontrollable · 5/6 associated symptoms (restlessness, muscle tension, fatigue, poor concentration, irritability, sleep). Must list ≥3 specific criteria — 1 mark",
-          "Differential to exclude: thyrotoxicosis — it mimics GAD exactly (anxiety, tremor, insomnia, irritability). TSH must be checked even though the GP has done 'investigations' — confirm TFTs were included. Also accept: caffeine-induced anxiety disorder (6-7 coffees/day is clinically significant) — 1 mark",
-          "Also exclude: MDD with anxious features — ask about anhedonia and persistent low mood. GAD does not involve depressed mood as a core feature — 1 mark",
-        ],
-      },
-      {
-        question: "Using the GAD-7 framework, classify this patient's severity and explain what it means for your treatment choice.",
-        markingPoints: [
-          "GAD-7 domains: how often worry, unable to stop worrying, worrying too much, trouble relaxing, restless, irritable, feeling afraid. Score 0–3 each; total 0–21 — 1 mark",
-          "This patient: near-daily symptoms across all domains, occupational impact, school performance warning → estimated moderate-severe (GAD-7 likely 12–18). Moderate-severe warrants BOTH CBT and pharmacotherapy, not psychoeducation alone — 1 mark",
-          "Lifestyle factor: 6–7 coffees/day is a direct contributing factor. Caffeine is an adenosine antagonist and directly worsens anxiety. Must advise reduction as part of management — 1 mark",
-        ],
-      },
-      {
-        question: "Outline a stepped-care plan for this patient — psychological, pharmacological, and lifestyle — with one specific caution.",
-        markingPoints: [
-          "Psychological: CBT for GAD targeting intolerance of uncertainty and metacognitive beliefs (worry postponement, worry time, behavioural experiments). NOT ERP — that is for OCD — 1 mark",
-          "Pharmacological: SSRI (sertraline 50–100 mg, escitalopram 10–20 mg) or SNRI (venlafaxine 75–150 mg); minimum 12 weeks. Pregabalin is an option for severe cases. Do NOT prescribe benzodiazepines long-term — 1 mark",
-          "Specific caution re: alcohol: patient drinks arak nightly 'to switch off' — alcohol causes rebound anxiety (GABA-A agonist → rebound). This is a maintaining factor that must be addressed. Screen for alcohol dependency before advising abrupt reduction — 1 mark",
+          "Address the 'am I going crazy?' fear directly: 'No, you are not going crazy. What you have is a medical condition — it's called an anxiety disorder, specifically generalised anxiety. It's as real as high blood pressure and it has nothing to do with weakness or character.' — 1 mark",
+          "Validate the physical symptoms: 'The headaches and sleep problems are real — they're caused by the anxiety. That's why the physical tests came back normal. The problem is in how your nervous system is responding to stress, not in any organ.' — 1 mark",
+          "Offer a clear, hopeful path: 'The good news is we know exactly how to treat this — with a combination of therapy and sometimes medication. Many people get back to feeling like themselves within a few months.' Then briefly address the caffeine and explain the next step — 1 mark",
         ],
       },
     ],
@@ -3026,29 +2964,35 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
               </div>
             )}
 
-            {/* Examiner Questions — trainee gets deeper questions, student gets standard */}
-            {(() => {
-              const eqs = trainingLevel === "trainee" && station.traineeExaminerQuestions?.length > 0
-                ? station.traineeExaminerQuestions
-                : station.examinerQuestions;
-              if (!eqs?.length) return null;
-              const isTraineeQs = trainingLevel === "trainee" && station.traineeExaminerQuestions?.length > 0;
-              return (
-                <div style={{ ...S.card, background: isTraineeQs ? "#F5F0FF" : "#F0F4FF", border: `1px solid ${isTraineeQs ? "#C4B5FD" : "#BFDBFE"}` }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: isTraineeQs ? PURPLE : ACCENT_DARK, marginBottom: 12 }}>
-                    {isTraineeQs ? "🏥 Residency Examiner Questions — Model Answers" : "📋 Examiner Questions — Model Answers"}
+            {/* Examiner Questions — students only; trainees get questions embedded in the scenario */}
+            {trainingLevel !== "trainee" && station.examinerQuestions?.length > 0 && (
+              <div style={{ ...S.card, background: "#F0F4FF", border: "1px solid #BFDBFE" }}>
+                <div style={{ fontWeight: 700, fontSize: 13, color: ACCENT_DARK, marginBottom: 12 }}>📋 Examiner Questions — Model Answers</div>
+                {station.examinerQuestions.map((eq, i) => (
+                  <div key={i} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: i < station.examinerQuestions.length - 1 ? "1px solid #DBEAFE" : "none" }}>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: "#1e3a5f", marginBottom: 6 }}>Q{i + 1}: {eq.question}</div>
+                    {eq.markingPoints.map((pt, j) => (
+                      <div key={j} style={{ fontSize: 12, color: "#334155", marginBottom: 3, paddingLeft: 10, borderLeft: "3px solid #93C5FD" }}>• {pt}</div>
+                    ))}
                   </div>
-                  {eqs.map((eq, i) => (
-                    <div key={i} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: i < eqs.length - 1 ? `1px solid ${isTraineeQs ? "#DDD6FE" : "#DBEAFE"}` : "none" }}>
-                      <div style={{ fontWeight: 700, fontSize: 13, color: isTraineeQs ? "#3B1D8E" : "#1e3a5f", marginBottom: 6 }}>Q{i + 1}: {eq.question}</div>
-                      {eq.markingPoints.map((pt, j) => (
-                        <div key={j} style={{ fontSize: 12, color: "#334155", marginBottom: 3, paddingLeft: 10, borderLeft: `3px solid ${isTraineeQs ? "#A78BFA" : "#93C5FD"}` }}>• {pt}</div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
+                ))}
+              </div>
+            )}
+            {/* Trainee: show the patient's embedded question and model answer in feedback */}
+            {trainingLevel === "trainee" && station.traineeExaminerQuestions?.length > 0 && (
+              <div style={{ ...S.card, background: "#F5F0FF", border: "1px solid #C4B5FD" }}>
+                <div style={{ fontWeight: 700, fontSize: 13, color: PURPLE, marginBottom: 4 }}>🏥 Patient's In-Station Question — Model Responses</div>
+                <div style={{ fontSize: 12, color: "#64748b", marginBottom: 12 }}>The patient asked you a direct question mid-station. Here is what a strong answer looks like:</div>
+                {station.traineeExaminerQuestions.map((eq, i) => (
+                  <div key={i} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: i < station.traineeExaminerQuestions.length - 1 ? "1px solid #DDD6FE" : "none" }}>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: "#3B1D8E", marginBottom: 6 }}>Q{i + 1}: {eq.question}</div>
+                    {eq.markingPoints.map((pt, j) => (
+                      <div key={j} style={{ fontSize: 12, color: "#334155", marginBottom: 3, paddingLeft: 10, borderLeft: "3px solid #A78BFA" }}>• {pt}</div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Trainee-only: Critical omissions, Risk, Formulation, Management */}
             {trainingLevel === "trainee" && (
