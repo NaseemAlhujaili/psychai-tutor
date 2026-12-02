@@ -6729,6 +6729,28 @@ function EducatorDashboard({ user }) {
       <h2 style={{ fontFamily: "Georgia,serif", fontSize: 22, color: ACCENT_DARK, marginBottom: 6 }}>🏫 Educator Dashboard</h2>
       <p style={{ color: "#64748b", fontSize: 13, marginBottom: "1.5rem" }}>Share your invite code with students to track their progress.</p>
 
+      {/* How-to banner */}
+      <div style={{ background: "#FAFAF7", border: "1.5px solid #E5E0C8", borderRadius: 14, padding: "1.25rem 1.5rem", marginBottom: "1.75rem" }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: "#92400E", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 }}>📖 How to use this with your students</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {[
+            { n: "1", title: "Share the link", body: "Send students the app URL — they sign up with their email. No installation needed, works on any device." },
+            { n: "2", title: "Give them your invite code", body: "Students enter your code in the Educator View tab. This links their account to yours so their progress appears in your dashboard." },
+            { n: "3", title: "They practise independently", body: "Each student works through OSCE stations, clinical cases, and MCQs at their own pace. The AI plays the patient — no facilitator needed in the room." },
+            { n: "4", title: "Student mode vs Resident mode", body: "Medical students use the standard mode (8 min + examiner Q&A). Residents switch to Board-level mode for a harder station with no domain hints and a scoring rubric targeting formulation and management." },
+            { n: "5", title: "Monitor from here", body: "This dashboard shows each student's OSCE score, case completion, MCQ accuracy, and MSE activity in real time — without anyone having to submit anything manually." },
+          ].map(({ n, title, body }) => (
+            <div key={n} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <div style={{ width: 24, height: 24, borderRadius: "50%", background: ACCENT_DARK, color: "#fff", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>{n}</div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#1e293b", marginBottom: 2 }}>{title}</div>
+                <div style={{ fontSize: 13, color: "#64748b", lineHeight: 1.6 }}>{body}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Invite code card */}
       <div style={{ background: ACCENT_LIGHT, border: "1.5px solid #BFDBFE", borderRadius: 12, padding: "1.25rem 1.5rem", marginBottom: "1.75rem", display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap" }}>
         <div>
