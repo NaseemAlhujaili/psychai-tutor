@@ -1337,6 +1337,32 @@ Keep responses under 90 words. Stay guarded — reluctant to share.`,
         ],
       },
     ],
+    traineeExaminerQuestions: [
+      {
+        question: "State your working diagnosis and TWO differentials. What is the single most important feature distinguishing your working diagnosis from each differential?",
+        markingPoints: [
+          "Working dx: Schizophrenia first episode (insidious onset, persecutory delusions, third-person AH, negative symptoms, 3+ months) — 1 mark",
+          "Differential 1: Cannabis-induced psychotic disorder — distinguishing feature: cannabis-induced resolves within 1 month of abstinence; primary schizophrenia persists — 1 mark",
+          "Differential 2: Bipolar I with psychotic features — distinguishing feature: bipolar requires a mood episode (manic or depressive); mood is flat/blunted here, not elevated or depressed — 1 mark",
+        ],
+      },
+      {
+        question: "Classify this patient's risk and justify your disposition decision — admission or community management?",
+        markingPoints: [
+          "Risk classification: LOW for imminent self-harm or violence; HIGH for self-neglect (not eating, not sleeping, socially isolated) and potential to be exploited — 1 mark",
+          "Disposition: First-episode psychosis with poor insight and self-neglect warrants low threshold for admission OR at minimum a family safety plan + early intervention referral. Must justify — not just name the option — 1 mark",
+          "Critical consideration: cannabis must be addressed — ongoing use will sabotage antipsychotic treatment. Abstinence counselling or harm reduction is part of the plan — 1 mark",
+        ],
+      },
+      {
+        question: "Outline your acute management: medication, dose range, monitoring, and one non-pharmacological intervention.",
+        markingPoints: [
+          "Antipsychotic: low-dose atypical (e.g. risperidone 1–2 mg/day, olanzapine 5–10 mg/day, aripiprazole 10–15 mg/day). Start low for first episode — 1 mark",
+          "Monitoring: metabolic (weight, fasting glucose, lipids), EPS (EPSE scale), prolactin if on risperidone, adherence assessment at each visit — 1 mark",
+          "Non-pharmacological: Early Intervention in Psychosis (EIP) service referral, family psychoeducation, cognitive remediation, vocational support (university re-engagement) — 1 mark",
+        ],
+      },
+    ],
     diagnosis: "Schizophrenia (first episode) — persecutory delusions + third-person auditory hallucinations + social withdrawal × 3 months",
     markingScheme: {
       communication: "Introduces self, non-threatening approach with guarded patient, reassures confidentiality, uses direct questions",
@@ -1457,6 +1483,32 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
         ],
       },
     ],
+    traineeExaminerQuestions: [
+      {
+        question: "State your working diagnosis and TWO differentials. What is the key feature that rules out each one?",
+        markingPoints: [
+          "Working dx: MDD single episode, severe — 5+ depressive symptoms ≥2 weeks, bereavement-precipitated but exceeds grief in severity and duration — 1 mark",
+          "Differential 1: Prolonged grief disorder — ruled out because: MDD has vegetative symptoms (anorexia, psychomotor change, guilt beyond the loss) and high suicide risk not typical of grief alone — 1 mark",
+          "Differential 2: Bipolar depression — ruled out by: no past manic or hypomanic episodes. Must screen before starting antidepressant — 1 mark",
+        ],
+      },
+      {
+        question: "Classify his suicide risk (low/moderate/high) with explicit reasoning, and state your immediate management decision.",
+        markingPoints: [
+          "Risk: HIGH — recent suicide attempt (took medications) + ongoing access to pharmacy dispensary + hopelessness + bereavement + planning + no disclosure to wife — must state HIGH and list ≥2 risk factors — 1 mark",
+          "Immediate action: do not leave alone · voluntary admission strongly indicated · if refuses, assess capacity and consider involuntary · involve wife NOW · do not prescribe opioids or TCAs — 1 mark",
+          "Means restriction: explicitly address access to pharmacy medications — contact employer, remove dispensary access, involve wife in securing home medications — 1 mark",
+        ],
+      },
+      {
+        question: "Specify your pharmacological plan — drug, starting dose, titration, and ONE critical prescribing consideration specific to this patient.",
+        markingPoints: [
+          "Drug: SSRI (e.g. sertraline 50 mg, escitalopram 10 mg) or mirtazapine. NOT a TCA — lethality in overdose for a pharmacist with dispensary access is unacceptable — 1 mark",
+          "Critical consideration for this patient: avoid all medications with high lethality in overdose (TCAs, lithium, opioids). Prescribe smallest quantities. This is a harm-reduction prescribing decision, not just a clinical preference — 1 mark",
+          "Follow-up: review in 1–2 weeks (tolerability + suicidality); close monitoring in first 4 weeks when antidepressants may paradoxically increase agitation before mood lifts — 1 mark",
+        ],
+      },
+    ],
     diagnosis: "Major Depressive Disorder — single episode, severe — with HIGH suicide risk (recent suicide attempt: took medications)",
     markingScheme: {
       communication: "Introduces self, assures confidentiality, warm but direct approach, sensitive handling of bereavement",
@@ -1558,6 +1610,32 @@ Keep responses under 90 words. Fast, energetic, slightly over-familiar.`,
         ],
       },
     ],
+    traineeExaminerQuestions: [
+      {
+        question: "State your diagnosis and TWO differentials. What is the single most important feature that distinguishes mania from each?",
+        markingPoints: [
+          "Diagnosis: Bipolar I Disorder — current manic episode (elevated mood, 4-night sleep loss without fatigue, grandiosity, reckless spending, racing thoughts × 1 week) — 1 mark",
+          "Differential 1: Stimulant-induced mania — distinguishing feature: temporal relationship to substance use; primary mania persists beyond substance clearance. Must ask about stimulants/energy drinks — 1 mark",
+          "Differential 2: Schizoaffective disorder — distinguishing feature: schizoaffective requires psychotic symptoms that persist ≥2 weeks OUTSIDE a mood episode. No psychosis here independent of mood — 1 mark",
+        ],
+      },
+      {
+        question: "Identify ALL risk domains for this patient and describe your immediate safety plan.",
+        markingPoints: [
+          "Risk domains must include: financial ruin (80k SAR, ongoing) · driving impaired · grandiose plans (business expansion) · potential vulnerability to exploitation · poor insight and may refuse treatment — 1 mark",
+          "Safety plan: voluntary admission is first choice; if refused, assess capacity (mania impairs capacity in many cases) and invoke involuntary admission if needed. Must address financial access — involve wife, freeze accounts — 1 mark",
+          "Practical steps: remove car keys · contact wife to attend · cancel pending business transactions · do not leave alone · no alcohol or stimulants — 1 mark",
+        ],
+      },
+      {
+        question: "Choose a specific mood-stabilising agent. State the dose, monitoring protocol, and what you would NOT prescribe and why.",
+        markingPoints: [
+          "Acute mania options: olanzapine 10–20 mg/day OR risperidone 2–6 mg/day OR quetiapine 400–800 mg/day for rapid control; lithium or valproate for maintenance. Justify choice — 1 mark",
+          "Monitoring: metabolic panel (weight, glucose, lipids) for olanzapine/quetiapine · lithium levels (target 0.6–1.0 mmol/L), renal and thyroid function · ECG if concern · EPS monitoring — 1 mark",
+          "Do NOT prescribe: antidepressant alone (risks cycle acceleration, mixed state, rapid cycling). If past depressive episode confirmed → Bipolar I diagnosis confirmed — do not give SSRI monotherapy — 1 mark",
+        ],
+      },
+    ],
     diagnosis: "Bipolar I Disorder — current manic episode: elevated mood, 4 nights no sleep without fatigue, grandiosity, reckless spending, racing thoughts, pressured speech × 1 week",
     markingScheme: {
       communication: "Introduces self, manages fast speech by redirecting politely, assures confidentiality, non-confrontational with patient who lacks insight",
@@ -1650,6 +1728,32 @@ Keep responses under 90 words. Show embarrassment initially, then relief when th
         markingPoints: [
           "CBT with Exposure and Response Prevention (ERP) — 1 mark",
           "SSRI at higher-than-depression doses (e.g. fluoxetine 60 mg, sertraline 200 mg) — 1 mark. Can also accept combination ERP + SSRI.",
+        ],
+      },
+    ],
+    traineeExaminerQuestions: [
+      {
+        question: "State the diagnosis and distinguish it from TWO conditions it is most commonly confused with — give the specific distinguishing feature for each.",
+        markingPoints: [
+          "Diagnosis: OCD — harm obsessions (ego-dystonic), handwashing and checking compulsions, 3+ hours/day, 8 months — 1 mark",
+          "vs Psychosis: OCD thoughts are ego-dystonic (patient resists, finds them repugnant, has full insight that they are irrational). Psychotic thoughts are ego-syntonic (believed as real, no insight). Must demonstrate this was assessed — 1 mark",
+          "vs Generalised Anxiety Disorder: GAD involves worry about realistic everyday topics (money, health, family); OCD involves intrusive thoughts that are bizarre, violent or sexual, triggering compulsive neutralising behaviour — 1 mark",
+        ],
+      },
+      {
+        question: "Rate severity using the five Y-BOCS domains. What does the severity score imply for your treatment intensity?",
+        markingPoints: [
+          "Y-BOCS domains (obsessions AND compulsions each scored 0–4): time occupied · distress caused · interference with functioning · degree of resistance · control over thoughts/behaviour. Must name ≥3 domains — 1 mark",
+          "This patient: 3+ hours/day, high distress, considering quitting training, some resistance remaining but poor control → moderate-severe. Y-BOCS ≥16 = moderate-severe — 1 mark",
+          "Implication: moderate-severe OCD warrants BOTH specialist CBT-ERP and an SSRI at higher-than-depression doses, NOT watchful waiting or low-intensity CBT alone — 1 mark",
+        ],
+      },
+      {
+        question: "Outline your treatment plan: specific psychological intervention, specific pharmacological choice with dose, and one additional clinical consideration.",
+        markingPoints: [
+          "Psychological: CBT with Exposure and Response Prevention (ERP) — patient is exposed to feared stimulus (dispensing a medication) while preventing the compulsion (re-checking). Must name ERP specifically, not just 'CBT' — 1 mark",
+          "Pharmacological: SSRI at OCD dose — e.g. sertraline up to 200 mg, fluoxetine up to 60 mg, or fluvoxamine up to 300 mg. Minimum 12 weeks before judging response — 1 mark",
+          "Additional consideration: occupational impact requires a clinical letter and liaison with her training programme — avoid unnecessary career disruption. Address secondary depression and assess suicidal ideation explicitly — 1 mark",
         ],
       },
     ],
@@ -1760,6 +1864,32 @@ Keep responses under 90 words. Calm, cooperative, slightly tired.`,
         markingPoints: [
           "Psychological: CBT (cognitive behavioural therapy) focusing on intolerance of uncertainty and worry postponement — 1 mark",
           "Pharmacological: SSRI (e.g. sertraline 50 mg, escitalopram 10 mg) or SNRI (venlafaxine 75 mg); avoid benzodiazepines long-term — 1 mark. Also accept psychoeducation and lifestyle advice (reduce caffeine, exercise, sleep hygiene) as adjuncts.",
+        ],
+      },
+    ],
+    traineeExaminerQuestions: [
+      {
+        question: "Confirm the GAD diagnosis by listing the specific criteria met, and name ONE differential you must actively exclude and why.",
+        markingPoints: [
+          "GAD criteria met: worry ≥6 months (10 months) · multiple domains (work, children, parents, finances, daily tasks) · uncontrollable · 5/6 associated symptoms (restlessness, muscle tension, fatigue, poor concentration, irritability, sleep). Must list ≥3 specific criteria — 1 mark",
+          "Differential to exclude: thyrotoxicosis — it mimics GAD exactly (anxiety, tremor, insomnia, irritability). TSH must be checked even though the GP has done 'investigations' — confirm TFTs were included. Also accept: caffeine-induced anxiety disorder (6-7 coffees/day is clinically significant) — 1 mark",
+          "Also exclude: MDD with anxious features — ask about anhedonia and persistent low mood. GAD does not involve depressed mood as a core feature — 1 mark",
+        ],
+      },
+      {
+        question: "Using the GAD-7 framework, classify this patient's severity and explain what it means for your treatment choice.",
+        markingPoints: [
+          "GAD-7 domains: how often worry, unable to stop worrying, worrying too much, trouble relaxing, restless, irritable, feeling afraid. Score 0–3 each; total 0–21 — 1 mark",
+          "This patient: near-daily symptoms across all domains, occupational impact, school performance warning → estimated moderate-severe (GAD-7 likely 12–18). Moderate-severe warrants BOTH CBT and pharmacotherapy, not psychoeducation alone — 1 mark",
+          "Lifestyle factor: 6–7 coffees/day is a direct contributing factor. Caffeine is an adenosine antagonist and directly worsens anxiety. Must advise reduction as part of management — 1 mark",
+        ],
+      },
+      {
+        question: "Outline a stepped-care plan for this patient — psychological, pharmacological, and lifestyle — with one specific caution.",
+        markingPoints: [
+          "Psychological: CBT for GAD targeting intolerance of uncertainty and metacognitive beliefs (worry postponement, worry time, behavioural experiments). NOT ERP — that is for OCD — 1 mark",
+          "Pharmacological: SSRI (sertraline 50–100 mg, escitalopram 10–20 mg) or SNRI (venlafaxine 75–150 mg); minimum 12 weeks. Pregabalin is an option for severe cases. Do NOT prescribe benzodiazepines long-term — 1 mark",
+          "Specific caution re: alcohol: patient drinks arak nightly 'to switch off' — alcohol causes rebound anxiety (GABA-A agonist → rebound). This is a maintaining factor that must be addressed. Screen for alcohol dependency before advising abrupt reduction — 1 mark",
         ],
       },
     ],
@@ -2896,20 +3026,29 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
               </div>
             )}
 
-            {/* Examiner Questions — shown when station has them */}
-            {station.examinerQuestions?.length > 0 && (
-              <div style={{ ...S.card, background: "#F0F4FF", border: "1px solid #BFDBFE" }}>
-                <div style={{ fontWeight: 700, fontSize: 13, color: ACCENT_DARK, marginBottom: 12 }}>📋 Examiner Questions — Model Answers</div>
-                {station.examinerQuestions.map((eq, i) => (
-                  <div key={i} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: i < station.examinerQuestions.length - 1 ? "1px solid #DBEAFE" : "none" }}>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: "#1e3a5f", marginBottom: 6 }}>Q{i + 1}: {eq.question}</div>
-                    {eq.markingPoints.map((pt, j) => (
-                      <div key={j} style={{ fontSize: 12, color: "#334155", marginBottom: 3, paddingLeft: 10, borderLeft: "3px solid #93C5FD" }}>• {pt}</div>
-                    ))}
+            {/* Examiner Questions — trainee gets deeper questions, student gets standard */}
+            {(() => {
+              const eqs = trainingLevel === "trainee" && station.traineeExaminerQuestions?.length > 0
+                ? station.traineeExaminerQuestions
+                : station.examinerQuestions;
+              if (!eqs?.length) return null;
+              const isTraineeQs = trainingLevel === "trainee" && station.traineeExaminerQuestions?.length > 0;
+              return (
+                <div style={{ ...S.card, background: isTraineeQs ? "#F5F0FF" : "#F0F4FF", border: `1px solid ${isTraineeQs ? "#C4B5FD" : "#BFDBFE"}` }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: isTraineeQs ? PURPLE : ACCENT_DARK, marginBottom: 12 }}>
+                    {isTraineeQs ? "🏥 Residency Examiner Questions — Model Answers" : "📋 Examiner Questions — Model Answers"}
                   </div>
-                ))}
-              </div>
-            )}
+                  {eqs.map((eq, i) => (
+                    <div key={i} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: i < eqs.length - 1 ? `1px solid ${isTraineeQs ? "#DDD6FE" : "#DBEAFE"}` : "none" }}>
+                      <div style={{ fontWeight: 700, fontSize: 13, color: isTraineeQs ? "#3B1D8E" : "#1e3a5f", marginBottom: 6 }}>Q{i + 1}: {eq.question}</div>
+                      {eq.markingPoints.map((pt, j) => (
+                        <div key={j} style={{ fontSize: 12, color: "#334155", marginBottom: 3, paddingLeft: 10, borderLeft: `3px solid ${isTraineeQs ? "#A78BFA" : "#93C5FD"}` }}>• {pt}</div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             {/* Trainee-only: Critical omissions, Risk, Formulation, Management */}
             {trainingLevel === "trainee" && (
