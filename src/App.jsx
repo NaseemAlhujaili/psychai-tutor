@@ -1013,22 +1013,23 @@ function buildPersonaWithProfile(station, profile) {
 // Board-style station stems — setting + referral + task ONLY.
 // No domain hints (no "take a history", "perform MSE" etc.)
 const TRAINEE_STEMS = {
-  Psychosis: "You are the psychiatry resident in the outpatient assessment unit. A 22-year-old man has been referred by his general practitioner following concerns raised by his family about behavioural changes over the past several months. The family reports he has become increasingly withdrawn and has stopped attending university. Assess the patient and determine appropriate next steps.",
-  Depression: "You are the psychiatry resident in a GP liaison service. A 34-year-old woman has been referred by her family physician. The referral letter states: 'Patient presents with fatigue and low energy — feels she may be burnt out. Please advise.' Her partner accompanied her and waited outside. Assess the patient.",
-  Mania: "You are the psychiatry resident covering the psychiatric emergency department. A 28-year-old man was brought in by his partner who is concerned about a dramatic change in his behaviour over the past week. The partner states he has barely slept and has been making unusual financial decisions. The patient himself does not feel anything is wrong. Assess the situation and determine appropriate management.",
-  OCD: "You are the psychiatry resident in the outpatient clinic. A 26-year-old woman referred by occupational health at her hospital has requested a psychiatric assessment. The referral is brief: 'Employee requesting assessment for occupational difficulties — distressed.' She appears anxious and embarrassed. Assess the patient.",
-  Anxiety: "You are the psychiatry resident in a GP liaison clinic. A 41-year-old accountant has been referred after multiple attendances for physical complaints including headaches and insomnia. All investigations have been normal. The GP writes: 'Patient remains symptomatic despite reassurance — please assess.' Assess the patient and formulate a management plan.",
+  Psychosis:  "You are the psychiatry resident in the inpatient assessment unit. Faisal, a 21-year-old university student, has been brought by his family. The family reports 4 months of progressive social withdrawal, dropped out of university, and behaviour that has become 'strange' — they found papers on his desk with diagrams of surveillance devices. The patient agreed to come but minimises the concerns.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your working diagnosis and two differentials with your reasoning, (2) classify his risk and justify your disposition decision (admission vs community), and (3) outline your acute management including medication choice.",
+  Depression: "You are the psychiatry resident in the liaison psychiatry service. Tariq, a 42-year-old pharmacist, has been referred by his family physician for fatigue and poor sleep. Medical investigations are normal. His wife called the GP last week expressing concern but would not say why.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your working diagnosis and two differentials, (2) classify his suicide risk level (low/moderate/high) and justify immediate management, and (3) specify your pharmacological plan including drug, dose, and a critical prescribing consideration for this patient.",
+  Mania:      "You are the psychiatry resident on call in the psychiatric emergency department. Omar, a 30-year-old businessman, has been brought by his wife. She reports he has not slept in 4 nights, has spent 80,000 riyals in 3 days, and has been calling people at 3 a.m. The patient is in the waiting area and you can hear him talking rapidly.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your diagnosis and two differentials with reasoning, (2) identify his risk domains and your immediate safety plan, and (3) choose a specific mood-stabilising agent and explain the monitoring it requires.",
+  OCD:        "You are the psychiatry resident in the outpatient clinic. Noura, a 24-year-old pharmacy student, has been referred by her family physician. The referral reads: 'Distressed student — requesting psychiatric input. Difficulty at her training placement.' She appears embarrassed and reluctant to speak.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your diagnosis and distinguish it from two conditions it is commonly confused with, (2) rate severity using the Y-BOCS domains, and (3) outline a treatment plan with specific first-line psychological and pharmacological options.",
+  Anxiety:    "You are the psychiatry resident in the GP liaison clinic. Mohammed, a 38-year-old secondary school teacher, has been referred for persistent headaches and insomnia. All medical investigations including thyroid function are normal. He has attended his GP four times in the last 6 months.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) confirm the diagnosis with the specific criteria met and one important differential to exclude, (2) classify severity using the GAD-7 framework, and (3) outline a stepped-care management plan including both psychological and pharmacological options.",
 };
 
 // Trainee patient persona modifier — wraps the base persona with board-level complexity.
 // The patient is less forthcoming: guards key information, requires skilled questioning.
 // Hidden diagnostic complexity (ambiguity, distractors) is added per station.
 const TRAINEE_PERSONA_OVERLAYS = {
-  Psychosis:  "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from student):\nDo NOT volunteer your perceptual experiences or beliefs unless asked directly and empathetically. Initially present only with vague functional decline: 'I've just been struggling at uni.' Be defensive if asked directly about your thoughts or perceptions — deflect: 'I don't know, things just feel different.' Only reveal hallucinations after the student has established trust and asked explicitly. Add diagnostic ambiguity: you have also been using cannabis heavily for 6 months (3–4 times/week) — reveal only if asked about substance use. The examiner will assess whether the candidate considers drug-induced psychosis vs primary psychotic disorder.",
-  Depression: "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from student):\nPresent initially with only somatic complaints: fatigue, poor sleep, headaches — do NOT mention low mood unless specifically asked. Say 'I'm probably just stressed' or 'It's nothing serious.' Passive suicidal ideation ('sometimes I think everyone would be better off without me') should only emerge if the student asks about self-harm after exploring mood. Add complexity: there was a traumatic bereavement 5 months ago (husband's affair discovery, near-separation) — reveal only if asked about life stressors. The candidate must actively explore to reach the formulation.",
-  Mania:      "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from student):\nYou feel absolutely fine and believe the doctor has been sent by your partner to undermine you. Be initially charming and dismissive: 'I'm better than I've ever been — my partner overreacted.' Reveal financial risk (£15,000 spent on a business scheme) only if the candidate specifically asks about finances or impulsive decisions. Add diagnostic ambiguity: you have used cocaine twice in the past 2 weeks — reveal only if asked directly about substance use. The candidate must differentiate manic episode from substance-induced mood disturbance through skilled questioning.",
-  OCD:        "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from student):\nPresent initially as simply 'stressed at work' and 'a bit of a perfectionist.' Do not mention intrusive thoughts or rituals unless the student asks specifically about repetitive thoughts, urges, or behaviours. Show visible discomfort when the topic arises. Add complexity: you have been having intrusive thoughts about harming patients (not acting on them — ego-dystonic) which you have never disclosed — reveal only if student creates a safe, non-judgmental space and asks directly. The candidate must distinguish OCD from psychosis by exploring ego-dystonic nature.",
-  Anxiety:    "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from student):\nPresent as pragmatic and sceptical: 'I just need something for the headaches — the doctor said my tests are normal but I know something is wrong.' Resist psychological framing initially. Worry content should only emerge gradually as the student explores. Add complexity: there is significant occupational stress (fear of redundancy, financial pressure, difficulty concentrating at work affecting performance) plus mild alcohol use to aid sleep (2–3 units nightly) — reveal only if student asks about coping mechanisms or alcohol. The candidate must rule out alcohol-related anxiety and adjustment disorder.",
+  Psychosis:  "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with: 'I'm fine. My family overreacted.' Be defensive and minimise. Do NOT volunteer hallucinations or delusions. If asked about perceptions vaguely ('do you see or hear things?') deflect: 'I don't know, things just feel different.' Only reveal third-person auditory hallucinations if asked explicitly and empathetically ('do you hear voices when no one is there?'). Add diagnostic ambiguity: you have been smoking cannabis every day for 6 months — reveal only if asked directly about drug use, and say 'just to calm down.' The candidate must distinguish primary psychosis from cannabis-induced psychosis through careful onset and temporal questioning.",
+  Depression: "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with somatic complaints only: 'I'm tired and I can't sleep.' Do NOT mention low mood unless specifically asked. Say 'I'm probably just stressed from losing my father.' Suicidal ideation should emerge ONLY if the candidate asks directly about suicide or ending his life — to vague questions say 'I'm managing.' The suicide attempt (taking medications) must be volunteered ONLY if the candidate asks about acts of self-harm or attempts. Add complexity: the patient has access to the full pharmacy dispensary at work — this critical means-restriction issue only becomes apparent if the candidate asks about access to medications or means. The candidate must assess this and act on it.",
+  Mania:      "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with: 'My wife panicked — I'm better than I've ever been in my life.' Be charming and dismissive. Reveal spending (80,000 riyals) only if asked specifically about finances or recent decisions. Add diagnostic ambiguity: you used an energy drink brand promoted as containing stimulants 'every day for the past week — it helps me focus' — reveal only if asked about substances or supplements. The candidate must consider stimulant-induced mania vs primary Bipolar I. Also add: you have one prior depressive episode 3 years ago (felt low, stopped working for 2 months) — reveal only if asked about past mood episodes. This confirms Bipolar I if elicited.",
+
+  OCD:        "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with: 'I'm just stressed and a bit of a perfectionist — I don't think I need a psychiatrist.' Do not mention intrusive thoughts or rituals unless the candidate asks specifically about repetitive, unwanted thoughts or behaviours. Show embarrassment and change the subject when the topic comes up. Add diagnostic complexity: you have also started avoiding certain tasks at the pharmacy entirely (you refuse to dispense psychiatric medications alone) — reveal only if the candidate asks about avoidance behaviour. Add risk complexity: you have recently begun wondering if you are 'better off not being a pharmacist at all' and once thought 'what's the point' — reveal only if the candidate asks about low mood or passive hopelessness. The candidate must assess secondary depression and distinguish this from active suicidal ideation.",
+  Anxiety:    "TRAINEE LEVEL — COMPLEXITY OVERLAY (hidden from candidate):\nOpen with: 'I just need something for my head. The doctor said tests are normal but something is wrong with me physically.' Resist psychological framing for the first few exchanges. Worry content should emerge only as the candidate actively explores. Add diagnostic complexity: you drink 6–7 coffees per day ('to function') and have recently started having 1–2 glasses of arak at night 'to switch off' — reveal alcohol only if asked about coping strategies or alcohol. The candidate must address caffeine as a direct contributing factor and explore whether alcohol is an anxiolytic or a dependency risk. Add: your school administration has warned you about performance issues for the first time in your career — reveal if asked about occupational stressors. The candidate must distinguish GAD from adjustment disorder and secondary anxiety from alcohol.",
 };
 
 // Build the trainee-level AI patient persona:
@@ -1112,15 +1113,133 @@ const TRAINEE_CHECKLIST_UNIVERSAL = [
   },
 ];
 
-// Per-station overrides: use the universal checklist for all stations.
-// Keeping the per-station key structure so existing code (TRAINEE_CHECKLISTS[station.category])
-// continues to work without any other changes.
+// Per-station residency-level checklists.
+// These replace the universal checklist for trainees and assess formulation,
+// diagnostic reasoning, risk stratification, and management planning —
+// not just symptom collection.
 const TRAINEE_CHECKLISTS = {
-  Psychosis:  TRAINEE_CHECKLIST_UNIVERSAL,
-  Depression: TRAINEE_CHECKLIST_UNIVERSAL,
-  Mania:      TRAINEE_CHECKLIST_UNIVERSAL,
-  OCD:        TRAINEE_CHECKLIST_UNIVERSAL,
-  Anxiety:    TRAINEE_CHECKLIST_UNIVERSAL,
+
+  Psychosis: [
+    { question: "Clarified onset, duration, mode of onset (acute vs insidious), and precipitants", weight: 2,
+      hint: "Acute onset (<1 month) may favour drug-induced or brief psychotic disorder; insidious onset favours schizophrenia. Ask: 'متى بدأت الأعراض؟ هل بدأت فجأة؟'" },
+    { question: "Elicited full positive symptom profile (hallucinations type/modality, delusions content/systematisation, thought disorder)", weight: 3,
+      hint: "Third-person auditory hallucinations and persecutory delusions are typical. Ask about command hallucinations (immediate risk). Assess delusion fixity." },
+    { question: "Screened for negative symptoms (avolition, alogia, anhedonia, flat affect, social withdrawal)", weight: 2,
+      hint: "Negative symptoms inform prognosis and differentiate schizophrenia from brief psychotic disorder. Ask: 'هل فقدت اهتمامك بالأشياء؟ هل تخطط لأي شيء؟'" },
+    { question: "Assessed insight (awareness of illness, attitude to treatment)", weight: 2,
+      hint: "Poor insight predicts non-adherence. Ask: 'هل تعتقد أن هذه الأفكار حقيقية؟ هل تعتقد أنك تحتاج علاجاً؟'" },
+    { question: "Performed systematic risk assessment (command hallucinations, violence risk, self-neglect, vulnerability)", weight: 3,
+      hint: "Command hallucinations require direct assessment of content and compliance. Assess homicide and suicide risk separately. Ask about self-neglect and exploitation." },
+    { question: "Explored substance use as a primary cause or perpetuating factor (cannabis especially)", weight: 2,
+      hint: "Cannabis use is the most important differential at this age. Quantity, frequency, and temporal relationship to psychosis must be established." },
+    { question: "Completed differential diagnosis reasoning (schizophrenia vs drug-induced vs bipolar with psychosis vs organic)", weight: 3,
+      hint: "State working diagnosis and at least two alternatives with the feature distinguishing them. Consider: onset age, substance use, mood episodes, neurological signs." },
+    { question: "Gathered information needed to decide on disposition (admission vs community) and treatment setting", weight: 2,
+      hint: "Who is at home? Can family supervise? First episode warrants low threshold for admission. Consider: risk level, insight, support, adherence likely?" },
+    { question: "Identified medication approach (antipsychotic class, monitoring needs, shared decision-making)", weight: 2,
+      hint: "First-episode: start low-dose atypical antipsychotic. Discuss metabolic monitoring, EPS risk, adherence strategy, and need for LAI if adherence is concern." },
+    { question: "Addressed psychosocial factors and community support (family involvement, early intervention, social needs)", weight: 2,
+      hint: "Early Intervention in Psychosis (EIP) services, family psychoeducation, accommodation stability, and vocational/academic impact are all relevant to outcome." },
+    { question: "Used organised, efficient, resident-level interview structure with clear transitions", weight: 2,
+      hint: "Interview should move logically: complaint → psychopathology → risk → history → formulation elements. Demonstrate clinical confidence without being dismissive." },
+  ],
+
+  Depression: [
+    { question: "Clarified presenting complaint, chronology, and precipitating factors (including bereavement or acute loss)", weight: 2,
+      hint: "Distinguish grief reaction from MDD — both can coexist. Establish whether the presentation exceeds expected bereavement in severity or duration." },
+    { question: "Assessed all nine DSM/ICD depressive symptoms systematically and rated severity", weight: 3,
+      hint: "Five or more symptoms for ≥2 weeks = MDD. Must ask about: mood, anhedonia, sleep, appetite/weight, energy, concentration, guilt/worthlessness, psychomotor change, suicidality." },
+    { question: "Performed layered suicide risk assessment: ideation → intent → plan → act → lethality → access to means → protective factors", weight: 3,
+      hint: "Patient has taken medications (pharmacist with access). Assess lethality of attempt, medical sequelae, and ongoing access to medications. Ask about firearms." },
+    { question: "Classified suicide risk level (low/moderate/high) with explicit reasoning", weight: 2,
+      hint: "HIGH risk: recent act + plan + pharmacist access to means + hopelessness. Must state risk level and factors driving it, not just 'he is at risk'." },
+    { question: "Screened for bipolar disorder (past hypomanic/manic episodes, family history)", weight: 2,
+      hint: "Starting an antidepressant in unrecognised bipolar I/II risks triggering mania. Ask directly about past elevated mood, decreased need for sleep, impulsive behaviour." },
+    { question: "Screened for psychotic features (nihilistic delusions, guilt delusions, command hallucinations)", weight: 2,
+      hint: "Psychotic depression requires addition of an antipsychotic. Ask: 'هل تسمع أصواتاً؟ هل تؤمن بأن شيئاً فظيعاً سيحدث؟'" },
+    { question: "Completed differential diagnosis reasoning (MDD vs adjustment disorder vs bipolar depression vs complicated grief vs hypothyroidism)", weight: 2,
+      hint: "State working diagnosis and alternatives. Adjustment disorder: stressor-related, milder, shorter. Hypothyroidism: exclude medically. Bipolar: prior manic episodes." },
+    { question: "Determined appropriate disposition (inpatient vs crisis plan vs outpatient) based on risk and safety", weight: 3,
+      hint: "High-risk patient who made a recent attempt and has ongoing access to lethal means requires admission or intensive crisis management. Voluntary preferred; involuntary if needed." },
+    { question: "Identified specific medication plan including drug, dose, and counselling points", weight: 2,
+      hint: "SSRI first-line. NOT tricyclic (lethal in overdose for a pharmacist). Discuss: delay to onset, early side effects, adherence, not stopping abruptly, urgent review if worsening." },
+    { question: "Addressed means restriction explicitly (remove access to medications at the pharmacy)", weight: 2,
+      hint: "Means restriction is evidence-based and mandatory here. Must address how the patient will be prevented from accessing pharmacy stock. Involve family or workplace." },
+    { question: "Planned psychological treatment and follow-up structure", weight: 1,
+      hint: "CBT or IPT is evidence-based. Close follow-up in first 2 weeks after starting medication. Crisis line and safety plan before discharge." },
+  ],
+
+  Mania: [
+    { question: "Clarified onset, duration, and whether this episode meets criteria for mania vs hypomania vs mixed", weight: 2,
+      hint: "Mania: ≥7 days OR requiring admission OR with psychosis. Hypomania: 4–6 days, no functional impairment. Mixed: concurrent depressive features." },
+    { question: "Systematically assessed all DIGFAST criteria (Distractibility, Impulsivity, Grandiosity, Flight of ideas, Activity, Sleep, Talkativeness)", weight: 3,
+      hint: "Three or more DIGFAST features + elevated/irritable mood = manic episode. Quantify severity: sleep hours, money spent, specific impulsive acts." },
+    { question: "Assessed for psychotic features (grandiose delusions, hallucinations) and their content", weight: 2,
+      hint: "Psychotic mania requires an antipsychotic in addition to a mood stabiliser. Grandiose delusions ('I am a prophet') are most common. Ask directly." },
+    { question: "Performed risk assessment across multiple domains (financial ruin, sexual risk, violence, driving, vulnerability to exploitation)", weight: 3,
+      hint: "Financial risk (80,000 SAR) is established. Also assess: driving fast, sexual activity with strangers, plans to travel, vulnerability to scams, violence risk." },
+    { question: "Assessed insight and treatment willingness", weight: 2,
+      hint: "Insight is usually poor in mania. This determines voluntary vs involuntary admission. Ask: 'هل تعتقد أن هناك مشكلة؟ هل أنت مستعد لتلقي العلاج؟'" },
+    { question: "Completed differential diagnosis (Bipolar I manic episode vs substance-induced mania vs secondary mania vs schizoaffective)", weight: 3,
+      hint: "Rule out: stimulant or steroid use, hyperthyroidism, CNS pathology (especially with first episode in older patient). Screen for past depressive episodes (Bipolar I requires at least one manic episode)." },
+    { question: "Screened for depressive episodes to establish bipolar type", weight: 2,
+      hint: "Past depressive episodes confirm Bipolar I. Absence does not rule it out (may be first episode). Ask about past periods of low mood, tearfulness, or loss of function." },
+    { question: "Determined appropriate disposition (admission threshold, voluntary vs involuntary criteria)", weight: 3,
+      hint: "Active mania with financial risk, poor insight, and 4-night sleep loss meets threshold for admission. No antidepressant. Address capacity if patient refuses." },
+    { question: "Identified acute medication management (mood stabiliser or antipsychotic, rationale, monitoring)", weight: 2,
+      hint: "Options: lithium, valproate, olanzapine, quetiapine, risperidone. For acute control, atypical antipsychotic is often first choice. Lithium needs level monitoring, renal and thyroid function." },
+    { question: "Addressed safety in the community pending admission (remove financial access, involve family)", weight: 2,
+      hint: "Practical safety steps: family to hold credit cards/phone/car keys, cancel planned business transactions, inform wife of risk level, not leaving patient alone." },
+  ],
+
+  OCD: [
+    { question: "Distinguished obsessions from worries and from psychotic symptoms — confirmed ego-dystonic nature", weight: 3,
+      hint: "Obsessions are ego-dystonic (against one's values, resisted). Worries are ego-syntonic. Psychotic thoughts have no insight. Must establish: 'Do you feel these thoughts are yours but unwanted, or are they placed there?'" },
+    { question: "Characterised obsessions fully (content, frequency, triggering cues, controllability)", weight: 2,
+      hint: "Harm obsessions in a healthcare setting. Assess: how often they occur, what triggers them (specific situations, objects), and whether patient avoids triggers." },
+    { question: "Characterised compulsions fully (type, duration, frequency, partial vs complete relief, resistance)", weight: 2,
+      hint: "Handwashing and checking are described. Assess: how long each ritual takes, whether it provides full or partial relief, and whether resisting causes anxiety escalation." },
+    { question: "Quantified severity (time spent, interference, distress) — consistent with Y-BOCS domains", weight: 2,
+      hint: "Y-BOCS domains: time, interference, distress, resistance, control — for both obsessions and compulsions separately. Must give a rough estimate of hours per day." },
+    { question: "Assessed secondary depression and suicide risk explicitly", weight: 3,
+      hint: "Secondary depression is common and increases suicide risk in OCD. Must ask directly about suicidal ideation. Distress here is severe (considering career abandonment)." },
+    { question: "Explored avoidance behaviour and its impact on function", weight: 2,
+      hint: "Avoidance of triggering situations (dispensing medications, working alone) is a maintaining factor and measures severity. Ask: 'هل تتجنب بعض المهام بسبب هذه الأفكار؟'" },
+    { question: "Completed differential diagnosis (OCD vs psychosis vs health anxiety vs OCPD)", weight: 2,
+      hint: "Key distinction from psychosis: insight preserved, thoughts ego-dystonic. OCPD: perfectionism is ego-syntonic, no obsessions. Health anxiety: focused on own illness, not harm to others." },
+    { question: "Identified appropriate psychological treatment (ERP — Exposure and Response Prevention — with rationale)", weight: 2,
+      hint: "ERP is first-line. Explain: patient confronts feared stimulus without performing compulsion until anxiety naturally subsides (habituation). This requires specialist CBT." },
+    { question: "Identified appropriate pharmacological treatment (SSRI at OCD dose, duration, augmentation strategy)", weight: 2,
+      hint: "SSRI at higher doses than depression (e.g. sertraline up to 200 mg, fluoxetine up to 60 mg). Minimum 12 weeks before judging response. Augment with low-dose antipsychotic if partial response." },
+    { question: "Addressed occupational and functional impact with a practical plan (sick leave, workplace support, referral pathway)", weight: 2,
+      hint: "Patient is considering quitting training. This requires a clinical letter, liaison with training programme, and possibly occupational health. Avoid unnecessary career disruption." },
+  ],
+
+  Anxiety: [
+    { question: "Confirmed GAD diagnostic criteria are met (worry duration ≥6 months, multiple domains, uncontrollable, ≥3 associated symptoms)", weight: 3,
+      hint: "Must establish all three core criteria: duration, multiple worry domains, and difficulty controlling worry. Then confirm ≥3 of: restlessness, fatigue, concentration, irritability, muscle tension, sleep disturbance." },
+    { question: "Ruled out panic disorder, specific phobias, social anxiety, OCD, and PTSD as primary diagnoses", weight: 2,
+      hint: "These are not complicating factors — they are diagnoses that should be excluded. Panic: discrete attacks. Phobia: specific stimulus. OCD: intrusive thoughts + rituals. PTSD: traumatic event + re-experiencing." },
+    { question: "Screened for secondary depression and assessed suicide risk", weight: 2,
+      hint: "Depression comorbidity is common (≥50%) in GAD and significantly changes management. Must ask about mood, anhedonia, and suicidal ideation explicitly." },
+    { question: "Assessed caffeine, alcohol, and substance use as contributing or maintaining factors", weight: 2,
+      hint: "Patient drinks 6–7 coffees/day — a clinically significant contributing factor. Alcohol (even moderate use) can cause rebound anxiety. Must quantify and advise." },
+    { question: "Assessed functional impairment across occupational, social, and self-care domains", weight: 2,
+      hint: "Impact on teaching performance, family relationships, and self-care all affect severity classification and treatment urgency. Quantify: days off, errors, withdrawal from activities." },
+    { question: "Completed differential diagnosis with explicit reasoning (GAD vs adjustment disorder vs hyperthyroidism vs MDD with anxious features vs caffeine-induced anxiety)", weight: 3,
+      hint: "State working diagnosis and alternatives with distinguishing features. Thyrotoxicosis can mimic GAD — TSH should be checked. Adjustment disorder: identifiable stressor, shorter duration." },
+    { question: "Applied a validated severity measure (GAD-7) or elicited equivalent information to classify mild/moderate/severe", weight: 2,
+      hint: "GAD-7: 0–4 minimal, 5–9 mild, 10–14 moderate, 15–21 severe. Guides treatment intensity: mild → psychoeducation ± low-intensity CBT; moderate → CBT or SSRI; severe → both." },
+    { question: "Identified appropriate psychological treatment (CBT with worry postponement, intolerance of uncertainty work, applied relaxation)", weight: 2,
+      hint: "CBT for GAD targets: intolerance of uncertainty (IU) and positive metacognitive beliefs about worry ('worrying keeps me prepared'). ERP is for OCD, not GAD. Specify the CBT model." },
+    { question: "Identified appropriate pharmacological treatment (SSRI/SNRI dose, duration, what to avoid)", weight: 2,
+      hint: "First-line: sertraline 50–100 mg or escitalopram 10–20 mg; SNRI: venlafaxine 75–150 mg. Minimum 12 weeks. Avoid benzodiazepines long-term. Pregabalin is an option for severe cases." },
+    { question: "Provided practical lifestyle advice targeting caffeine, sleep hygiene, and exercise as adjuncts to treatment", weight: 1,
+      hint: "Reduce caffeine to <2 cups/day. Sleep hygiene (consistent schedule, no screens, no caffeine after noon). Aerobic exercise 30 min 3×/week has evidence in GAD." },
+    { question: "Planned structured follow-up with clear review milestones", weight: 1,
+      hint: "Review at 2 weeks (tolerability), 6–8 weeks (efficacy), and 3 months (consider stepping up). Provide safety net: when to call early. Realistic expectation: improvement not immediate." },
+  ],
+
 };
 
 const OSCE_STATIONS = [
