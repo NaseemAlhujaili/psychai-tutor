@@ -1010,14 +1010,14 @@ function buildPersonaWithProfile(station, profile) {
    trainingLevel === "trainee". No domain hints given to the candidate.
 ══════════════════════════════════════════════════════════════════ */
 
-// Board-style station stems — setting + referral + task ONLY.
-// No domain hints (no "take a history", "perform MSE" etc.)
+// Board-style station stems — functions that accept the actual patient name & age.
+// Keeps the stem consistent with whatever name/age the patient card shows.
 const TRAINEE_STEMS = {
-  Psychosis:  "You are the psychiatry resident in the inpatient assessment unit. Faisal, a 21-year-old university student, has been brought by his family. The family reports 4 months of progressive social withdrawal, dropped out of university, and behaviour that has become 'strange' — they found papers on his desk with diagrams of surveillance devices. The patient agreed to come but minimises the concerns.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your working diagnosis and two differentials with your reasoning, (2) classify his risk and justify your disposition decision (admission vs community), and (3) outline your acute management including medication choice.",
-  Depression: "You are the psychiatry resident in the liaison psychiatry service. Tariq, a 42-year-old pharmacist, has been referred by his family physician for fatigue and poor sleep. Medical investigations are normal. His wife called the GP last week expressing concern but would not say why.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your working diagnosis and two differentials, (2) classify his suicide risk level (low/moderate/high) and justify immediate management, and (3) specify your pharmacological plan including drug, dose, and a critical prescribing consideration for this patient.",
-  Mania:      "You are the psychiatry resident on call in the psychiatric emergency department. Omar, a 30-year-old businessman, has been brought by his wife. She reports he has not slept in 4 nights, has spent 80,000 riyals in 3 days, and has been calling people at 3 a.m. The patient is in the waiting area and you can hear him talking rapidly.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your diagnosis and two differentials with reasoning, (2) identify his risk domains and your immediate safety plan, and (3) choose a specific mood-stabilising agent and explain the monitoring it requires.",
-  OCD:        "You are the psychiatry resident in the outpatient clinic. Noura, a 24-year-old pharmacy student, has been referred by her family physician. The referral reads: 'Distressed student — requesting psychiatric input. Difficulty at her training placement.' She appears embarrassed and reluctant to speak.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your diagnosis and distinguish it from two conditions it is commonly confused with, (2) rate severity using the Y-BOCS domains, and (3) outline a treatment plan with specific first-line psychological and pharmacological options.",
-  Anxiety:    "You are the psychiatry resident in the GP liaison clinic. Mohammed, a 38-year-old secondary school teacher, has been referred for persistent headaches and insomnia. All medical investigations including thyroid function are normal. He has attended his GP four times in the last 6 months.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) confirm the diagnosis with the specific criteria met and one important differential to exclude, (2) classify severity using the GAD-7 framework, and (3) outline a stepped-care management plan including both psychological and pharmacological options.",
+  Psychosis:  (name, age) => `You are the psychiatry resident in the inpatient assessment unit. ${name}, a ${age} university student, has been brought by his family. The family reports 4 months of progressive social withdrawal, dropped out of university, and behaviour that has become 'strange' — they found papers on his desk with diagrams of surveillance devices. The patient agreed to come but minimises the concerns.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your working diagnosis and two differentials with your reasoning, (2) classify his risk and justify your disposition decision (admission vs community), and (3) outline your acute management including medication choice.`,
+  Depression: (name, age) => `You are the psychiatry resident in the liaison psychiatry service. ${name}, a ${age} pharmacist, has been referred by his family physician for fatigue and poor sleep. Medical investigations are normal. His wife called the GP last week expressing concern but would not say why.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your working diagnosis and two differentials, (2) classify his suicide risk level (low/moderate/high) and justify immediate management, and (3) specify your pharmacological plan including drug, dose, and a critical prescribing consideration for this patient.`,
+  Mania:      (name, age) => `You are the psychiatry resident on call in the psychiatric emergency department. ${name}, a ${age} businessman, has been brought by his wife. She reports he has not slept in 4 nights, has spent 80,000 riyals in 3 days, and has been calling people at 3 a.m. The patient is in the waiting area and you can hear him talking rapidly.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your diagnosis and two differentials with reasoning, (2) identify his risk domains and your immediate safety plan, and (3) choose a specific mood-stabilising agent and explain the monitoring it requires.`,
+  OCD:        (name, age) => `You are the psychiatry resident in the outpatient clinic. ${name}, a ${age} pharmacy student, has been referred by her family physician. The referral reads: 'Distressed student — requesting psychiatric input. Difficulty at her training placement.' She appears embarrassed and reluctant to speak.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) state your diagnosis and distinguish it from two conditions it is commonly confused with, (2) rate severity using the Y-BOCS domains, and (3) outline a treatment plan with specific first-line psychological and pharmacological options.`,
+  Anxiety:    (name, age) => `You are the psychiatry resident in the GP liaison clinic. ${name}, a ${age} secondary school teacher, has been referred for persistent headaches and insomnia. All medical investigations including thyroid function are normal. He has attended his GP four times in the last 6 months.\n\nYou have 10 minutes. Take a focused psychiatric history. At the end, the examiner will ask you to: (1) confirm the diagnosis with the specific criteria met and one important differential to exclude, (2) classify severity using the GAD-7 framework, and (3) outline a stepped-care management plan including both psychological and pharmacological options.`,
 };
 
 // Trainee patient persona modifier — wraps the base persona with board-level complexity.
@@ -1270,7 +1270,7 @@ const OSCE_STATIONS = [
     difficulty: "Intermediate",
     patientName: "Faisal",
     patientAge: "21-year-old",
-    setting: "Psychiatry outpatient clinic",
+    setting: "Inpatient Assessment Unit",
     presenting: "Brought by his mother. She reports he has been behaving strangely for 3 months — staying in his room, talking to himself, and refusing to attend university.",
     briefing: "You are a medical student. Take a focused psychiatric history from Faisal in 6 minutes, then answer the examiner's 3 questions in the final 2 minutes.\n\nUse direct questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask:\n1. What is the diagnosis and one differential?\n2. What is the risk and what will you do now?\n3. Which medication would you start, and what would you tell him about it?",
     patientPersona: `You are Faisal, a 21-year-old university student. You are guarded and suspicious. You speak slowly and look around the room.
@@ -1381,7 +1381,7 @@ Keep responses under 90 words. Stay guarded — reluctant to share.`,
     difficulty: "Intermediate",
     patientName: "Tariq",
     patientAge: "42-year-old",
-    setting: "Psychiatry outpatient clinic",
+    setting: "Liaison Psychiatry Service",
     presenting: "Referred by family physician because of tiredness and poor sleep for the past 3 months. All medical investigations are normal.",
     briefing: "You are a medical student. Take a focused psychiatric history from Tariq in 6 minutes, then be ready to answer 3 examiner questions in the final 2 minutes.\n\nUse direct, close-ended questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask you:\n1. What is the diagnosis and one differential?\n2. What is his suicide risk and what will you do now?\n3. Which medication would you start, and what would you tell him about it?",
     patientPersona: `You are Tariq, a 42-year-old pharmacist and father of four. You were referred by your family doctor for tiredness and poor sleep.
@@ -1511,7 +1511,7 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
     difficulty: "Intermediate",
     patientName: "Omar",
     patientAge: "30-year-old",
-    setting: "Psychiatry outpatient clinic",
+    setting: "Psychiatric Emergency Department",
     presenting: "Brought by his wife. She reports he has not slept in 4 days, is spending money recklessly, and his behaviour has changed dramatically over the past week.",
     briefing: "You are a medical student. Take a focused psychiatric history from Omar in 6 minutes, then answer the examiner's 3 questions in the final 2 minutes.\n\nUse direct questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask:\n1. What is the diagnosis and one differential?\n2. What is the risk and what will you do now?\n3. Which medication would you start, and what would you tell him about it?",
     patientPersona: `You are Omar, a 30-year-old businessman. You speak very fast, jump between topics, and feel FANTASTIC. You are slightly irritable when interrupted or challenged.
@@ -1622,7 +1622,7 @@ Keep responses under 90 words. Fast, energetic, slightly over-familiar.`,
     difficulty: "Intermediate",
     patientName: "Noura",
     patientAge: "24-year-old",
-    setting: "Psychiatry outpatient clinic",
+    setting: "Psychiatry Outpatient Clinic",
     presenting: "Referred by her family physician. She appears distressed and embarrassed. She was reluctant to come.",
     briefing: "You are a medical student. Take a focused psychiatric history from Noura in 6 minutes, then answer the examiner's 3 questions in the final 2 minutes.\n\nUse empathic, non-judgmental questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask:\n1. What is the diagnosis and one differential?\n2. How would you assess severity?\n3. What is the first-line treatment?",
     patientPersona: `You are Noura, a 24-year-old pharmacy student. You are embarrassed and reluctant. Your opening line is: "I feel silly being here. It's probably nothing."
@@ -1727,7 +1727,7 @@ Keep responses under 90 words. Show embarrassment initially, then relief when th
     difficulty: "Beginner",
     patientName: "Mohammed",
     patientAge: "38-year-old",
-    setting: "Psychiatry outpatient clinic",
+    setting: "GP Liaison Clinic",
     presenting: "Referred by his family physician for persistent headaches and difficulty sleeping for the past year. All medical investigations including blood tests and brain imaging are normal. The GP suspects an anxiety disorder.",
     briefing: "You are a medical student. Take a focused psychiatric history from Mohammed in 6 minutes, then answer the examiner's 3 questions in the final 2 minutes.\n\nUse open and empathic questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask:\n1. What is the diagnosis and one differential?\n2. How would you assess severity?\n3. What is the first-line treatment?",
     patientPersona: `You are Mohammed, a 38-year-old secondary school teacher. You are polite and cooperative but slightly exasperated — you have been dealing with this alone for a long time and are relieved someone is finally listening.
@@ -2547,7 +2547,7 @@ Apply residency/board examination standards throughout.
 
 STATION: "${station.title}" — ${station.category}
 STATION STEM (what was shown to the candidate — no domain hints were given):
-${TRAINEE_STEMS[station.category] ?? "Assess the patient."}
+${(TRAINEE_STEMS[station.category] ?? (() => "Assess the patient."))(patientProfile?.firstName ?? station.patientName, patientProfile ? patientProfile.age + "-year-old" : station.patientAge)}
 
 TRUE DIAGNOSIS: ${station.diagnosis}
 FULL MARKING CRITERIA (used for evaluation, NOT shown to candidate):
@@ -3081,13 +3081,8 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           <div style={{ background: "#EDE9FE", borderRadius: 10, padding: "1rem 1.125rem", marginBottom: "1rem", borderLeft: "4px solid #7C3AED" }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#5B21B6", marginBottom: 8, textTransform: "uppercase", letterSpacing: .5 }}>📋 Station Instructions</div>
             <div style={{ fontSize: 14, color: "#1e293b", lineHeight: 1.85 }}>
-              {TRAINEE_STEMS[station.category] ?? "You are the psychiatry resident. Assess the patient and determine appropriate next steps."}
+              {(TRAINEE_STEMS[station.category] ?? ((n, a) => `You are the psychiatry resident. Assess the patient and determine appropriate next steps.`))(patientProfile?.firstName ?? station.patientName, patientProfile ? patientProfile.age + "-year-old" : station.patientAge)}
             </div>
-          </div>
-          {/* Setting only — no key areas for trainee */}
-          <div style={{ background: "#F8FAFC", borderRadius: 9, padding: "10px 14px", marginBottom: "1rem", border: "1px solid #E8EEF4", fontSize: 13 }}>
-            <strong style={{ color: "#475569" }}>Setting:</strong>{" "}
-            <span style={{ color: "#64748b" }}>{station.setting}</span>
           </div>
           {/* Settings row — same toggles as briefing view */}
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: "1rem" }}>
@@ -3383,7 +3378,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
             <div style={{ background: "#EDE9FE", borderRadius: 10, padding: "1rem 1.125rem", marginBottom: "1rem", borderLeft: "4px solid #7C3AED" }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#5B21B6", marginBottom: 8, textTransform: "uppercase", letterSpacing: .5 }}>📋 Station Instructions</div>
               <div style={{ fontSize: 14, color: "#1e293b", lineHeight: 1.85 }}>
-                {TRAINEE_STEMS[station.category] ?? "You are the psychiatry resident. Assess the patient and determine appropriate next steps."}
+                {(TRAINEE_STEMS[station.category] ?? ((n, a) => "You are the psychiatry resident. Assess the patient and determine appropriate next steps."))(patientProfile?.firstName ?? station.patientName, patientProfile ? patientProfile.age + "-year-old" : station.patientAge)}
               </div>
             </div>
           ) : (
