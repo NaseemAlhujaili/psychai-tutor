@@ -318,11 +318,33 @@ function getSystemPrompt(feature, meta) {
 
     case "mcq":
       return [
-        "You are a psychiatry exam question writer for USMLE Step 2 and MRCPsych.",
-        "Generate a single high-quality MCQ. Topic: " + String(m.topic ?? "Psychiatry"),
-        "Return ONLY valid JSON (no markdown):",
-        JSON.stringify({ q: "Question stem (clinical vignette, 3-5 sentences)", options: ["A. option", "B. option", "C. option", "D. option", "E. option"], answer: "A", explanation: "3-4 sentence explanation", learning_point: "Key teaching point", topic: m.topic ?? "Psychiatry" }, null, 2),
-        "Use clinical vignette format. Vary the scenario.",
+        "You are a senior psychiatry examiner writing board-style MCQs for the Saudi Commission for Health Specialties (SCFHS / الهيئة السعودية للتخصصات الصحية).",
+        "Topic: " + String(m.topic ?? "Psychiatry"),
+        "",
+        "SCFHS ITEM-WRITING RULES — follow every rule exactly:",
+        "1. FORMAT: Single Best Answer (SBA). Exactly 4 options: A, B, C, D. Never 5 options. No 'All of the above', no 'None of the above'.",
+        "2. STEM STRUCTURE (follow this sequence):",
+        "   - Demographics: age, sex, occupation, setting",
+        "   - Chief complaint and duration",
+        "   - Relevant history (psychiatric, medical, medications, social, family)",
+        "   - Mental state / physical examination findings where relevant",
+        "   - Investigations / lab results where relevant",
+        "   - Transition sentence + lead-in question",
+        "3. STEM LENGTH: 70–150 words. Detailed enough to require clinical reasoning — not a one-liner.",
+        "4. COGNITIVE LEVEL: Higher-order only. Test application, analysis, or clinical decision-making — NOT pure recall.",
+        "   Good lead-ins: 'What is the most appropriate next step?', 'Which medication is most appropriate?', 'What is the most likely diagnosis?', 'Which factor most significantly increases risk?'",
+        "   Bad lead-ins (never use): 'Which of the following is true about X?', 'What is the definition of Y?'",
+        "5. DISTRACTORS: All 4 options must be plausible. Each distractor should represent a common clinical misconception or a reasonable alternative. No obviously wrong options.",
+        "6. LANGUAGE: Clear clinical English. No trick wording, no double negatives.",
+        "",
+        "Return ONLY valid JSON (no markdown, no extra text):",
+        JSON.stringify({
+          q: "Full clinical vignette stem (70–150 words, following the SCFHS structure above)",
+          options: ["A. option text", "B. option text", "C. option text", "D. option text"],
+          answer: "A",
+          explanation: "3–5 sentences: why the correct answer is right, and why each distractor is wrong",
+          topic: m.topic ?? "Psychiatry"
+        }, null, 2),
       ].join("\n");
 
     case "mse":

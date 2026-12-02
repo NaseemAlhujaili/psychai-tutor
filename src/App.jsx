@@ -5016,11 +5016,186 @@ Include 4-6 differentials ranked by likelihood. Be specific to the presentation.
    MCQ PRACTICE
 ══════════════════════════════════════════ */
 const SEED_MCQS = [
-  { id: 1, q: "A 45-year-old man presents with a 4-week history of low mood, anhedonia, initial insomnia, poor concentration, and passive death wishes. He denies active suicidal intent. Which diagnosis best fits?", options: ["A. Dysthymia", "B. Adjustment disorder with depressed mood", "C. Major Depressive Episode", "D. Bipolar II Disorder – depressive phase", "E. Normal bereavement"], answer: "C", explanation: "Duration ≥2 weeks + ≥5 DSM-5 symptoms including depressed mood/anhedonia = Major Depressive Episode. Dysthymia requires ≥2 years. Adjustment disorder is temporally related to a stressor. No hypomania excludes Bipolar II.", topic: "Mood Disorders" },
-  { id: 2, q: "Which of the following is the MOST consistent feature of a manic episode?", options: ["A. Early morning wakening", "B. Decreased need for sleep without fatigue", "C. Hyperphagia", "D. Thought insertion", "E. Flat affect"], answer: "B", explanation: "Decreased need for sleep (not insomnia) is a hallmark of mania. Thought insertion is a first-rank symptom of schizophrenia. Flat affect is a negative symptom.", topic: "Bipolar Disorder" },
-  { id: 3, q: "A 23-year-old woman believes she is being watched through her television. She reports hearing two voices discussing her actions. Symptoms have been present for 7 months. The MOST likely diagnosis is:", options: ["A. Schizophreniform disorder", "B. Brief psychotic disorder", "C. Schizoaffective disorder", "D. Schizophrenia", "E. Delusional disorder"], answer: "D", explanation: "Schizophrenia requires ≥2 symptoms for ≥6 months. 7 months meets the threshold. Schizophreniform is 1–6 months. Delusional disorder features non-bizarre delusions without prominent hallucinations.", topic: "Psychosis" },
-  { id: 4, q: "Which cognitive assessment is most appropriate as a brief bedside screen for dementia?", options: ["A. WAIS-IV", "B. Mini-Mental State Examination (MMSE)", "C. PANSS", "D. Hamilton Anxiety Rating Scale", "E. PHQ-9"], answer: "B", explanation: "MMSE is a validated 30-point bedside cognitive screen. WAIS-IV is a full neuropsychological battery. PANSS assesses psychosis severity. PHQ-9 screens for depression.", topic: "Cognitive Assessment" },
+  // ── MOOD DISORDERS ──────────────────────────────────────────────────────────
+  {
+    id: 1, topic: "Mood Disorders",
+    q: "A 38-year-old married teacher presents to the outpatient clinic with a 5-week history of persistent low mood, loss of interest in hobbies he previously enjoyed, early-morning awakening, decreased appetite with 4 kg weight loss, fatigue, difficulty concentrating at work, and feelings of worthlessness. He denies suicidal ideation. Physical examination and laboratory investigations are unremarkable.\n\nWhich of the following is the most likely diagnosis?",
+    options: ["A. Persistent depressive disorder (dysthymia)", "B. Adjustment disorder with depressed mood", "C. Major depressive disorder, single episode", "D. Bipolar II disorder, depressive episode"],
+    answer: "C",
+    explanation: "MDD requires ≥5 depressive symptoms lasting ≥2 weeks, including depressed mood or anhedonia. This patient has 7 symptoms for 5 weeks — meeting criteria fully. Dysthymia requires ≥2 years of milder symptoms. Adjustment disorder is temporally linked to an identifiable stressor and is less severe. Bipolar II requires at least one hypomanic episode, which is not described here.",
+  },
+  {
+    id: 2, topic: "Mood Disorders",
+    q: "A 45-year-old woman with a known diagnosis of major depressive disorder is started on sertraline 50 mg daily. She returns at 2 weeks reporting that her sleep has slightly improved but her mood remains low and she still has no energy. She asks whether the medication is working.\n\nWhat is the most appropriate next step?",
+    options: ["A. Switch to a different antidepressant class immediately", "B. Add a benzodiazepine to accelerate response", "C. Reassure her and continue sertraline for a full 4–6 week trial", "D. Increase sertraline to 100 mg immediately at 2 weeks"],
+    answer: "C",
+    explanation: "Antidepressants typically require 4–6 weeks for full therapeutic effect on mood, though early improvement in sleep and anxiety can occur within 1–2 weeks. Switching at 2 weeks is premature. Benzodiazepines are not indicated for augmenting antidepressant response and carry dependency risk. Dose escalation before 4 weeks is generally not recommended unless there is no response or tolerability is good.",
+  },
+  {
+    id: 3, topic: "Mood Disorders",
+    q: "A 29-year-old man is brought to the emergency department by his wife after she found him sitting in his car in a closed garage with the engine running. He states he was 'just thinking.' On assessment, he reports 3 months of low mood, anhedonia, hopelessness, and passive suicidal ideation that escalated to this act today. He has no prior psychiatric history. His wife is present and willing to stay with him.\n\nWhich of the following is the most appropriate immediate management?",
+    options: ["A. Prescribe an SSRI and arrange outpatient follow-up in 2 weeks", "B. Admit voluntarily to an inpatient psychiatric unit", "C. Provide psychoeducation and a safety plan and discharge home", "D. Refer to outpatient CBT and review in 4 weeks"],
+    answer: "B",
+    explanation: "This patient has made a serious suicide attempt (garage with car engine running). Despite his explanation, this represents high suicide risk — a plan was acted upon. Inpatient admission is mandatory for safety stabilisation, risk assessment, and initiation of treatment. Outpatient management is not appropriate in the acute phase following an attempt. A safety plan alone is insufficient after an acted-upon plan.",
+  },
+  {
+    id: 4, topic: "Mood Disorders",
+    q: "A 52-year-old woman with a 10-year history of recurrent major depressive disorder is currently in remission on fluoxetine 40 mg daily, which she has taken for 18 months. She asks her psychiatrist whether she can stop the medication as she feels 'completely well.'\n\nWhich of the following is the most appropriate recommendation?",
+    options: ["A. Stop fluoxetine immediately as she is now in remission", "B. Continue fluoxetine for at least 2 more years given her recurrent course", "C. Taper and stop fluoxetine over 2 weeks", "D. Switch to a lower dose of fluoxetine and monitor monthly"],
+    answer: "B",
+    explanation: "For recurrent MDD (≥3 episodes, or 2 episodes with risk factors), guidelines recommend maintenance antidepressant therapy for at least 2–3 years or indefinitely. This patient has a 10-year history of recurrent depression — stopping prematurely risks relapse. Abrupt discontinuation risks discontinuation syndrome. A lower dose is not evidence-based for relapse prevention.",
+  },
+  // ── BIPOLAR DISORDER ────────────────────────────────────────────────────────
+  {
+    id: 5, topic: "Bipolar Disorder",
+    q: "A 32-year-old businessman is brought to the emergency department by his wife. Over the past 8 days he has slept only 2–3 hours per night without feeling tired, started three new business projects simultaneously, spent 60,000 SAR on equipment, and been calling colleagues at 2 a.m. His speech is rapid and difficult to interrupt. He believes he has 'discovered the formula for success' and does not think anything is wrong.\n\nWhich of the following is the most likely diagnosis?",
+    options: ["A. Hypomanic episode", "B. Manic episode with grandiosity", "C. Stimulant intoxication", "D. Generalised anxiety disorder with agitation"],
+    answer: "B",
+    explanation: "A manic episode requires elevated or irritable mood plus ≥3 DIGFAST symptoms lasting ≥7 days (or any duration if hospitalisation is required). This patient has 7+ days of decreased sleep without fatigue, grandiosity, increased goal-directed activity, reckless spending, and pressured speech — meeting full criteria. Hypomania requires <7 days or no marked functional impairment; this patient has significant functional and financial consequences. Stimulant use should be excluded but the clinical picture fits a primary manic episode.",
+  },
+  {
+    id: 6, topic: "Bipolar Disorder",
+    q: "A 27-year-old woman with Bipolar I disorder has been stable on lithium for 2 years. She informs her psychiatrist that she is planning to become pregnant within the next 6 months and asks about her medication.\n\nWhich of the following is the most appropriate response?",
+    options: ["A. Stop lithium immediately as it is absolutely contraindicated in pregnancy", "B. Continue lithium unchanged throughout pregnancy without any special precautions", "C. Discuss risks and benefits, consider alternatives, and plan close monitoring if continuing", "D. Switch to valproate, which is safer in pregnancy than lithium"],
+    answer: "C",
+    explanation: "Lithium is associated with a small increased risk of Ebstein's anomaly (cardiac defect), but this risk is much lower than previously thought. The risk of relapse from stopping lithium in Bipolar I is high and poses significant risks to both mother and foetus. Valproate is contraindicated in pregnancy due to high teratogenicity (neural tube defects, neurodevelopmental delay). The correct approach is a shared decision: discuss risks of continuing vs stopping, consider alternatives (lamotrigine, antipsychotics), and plan fetal cardiac monitoring if lithium is continued.",
+  },
+  {
+    id: 7, topic: "Bipolar Disorder",
+    q: "A 41-year-old man with Bipolar I disorder presents in a depressive episode. His psychiatrist considers starting a medication for the depressive phase.\n\nWhich of the following is the most appropriate pharmacological choice?",
+    options: ["A. Sertraline monotherapy", "B. Quetiapine", "C. Amitriptyline", "D. Venlafaxine monotherapy"],
+    answer: "B",
+    explanation: "Quetiapine is FDA-approved for bipolar depression and is first-line. Antidepressant monotherapy (SSRIs, SNRIs, TCAs) in bipolar disorder risks triggering a manic episode, mixed state, or rapid cycling — it should not be used without a mood stabiliser. If an antidepressant is used at all in bipolar depression, it must be combined with a mood stabiliser, and evidence for this practice remains limited. TCAs carry the highest switch risk.",
+  },
+  // ── PSYCHOSIS ───────────────────────────────────────────────────────────────
+  {
+    id: 8, topic: "Psychosis",
+    q: "A 22-year-old male university student is brought by his parents with a 5-month history of social withdrawal, dropping out of classes, and increasingly disorganised behaviour. He reports hearing voices that comment on his actions and believes his neighbours have planted cameras in his room. Mental state examination reveals flat affect, poverty of speech, and third-person auditory hallucinations. Cannabis use: 3–4 times per week for 6 months.\n\nWhich of the following is the most important next step in establishing the diagnosis?",
+    options: ["A. Start an antipsychotic immediately as the diagnosis is clear", "B. Obtain a urine drug screen and assess symptom timeline relative to cannabis use", "C. Perform an EEG to exclude a seizure disorder", "D. Refer directly to psychotherapy without further investigation"],
+    answer: "B",
+    explanation: "Before diagnosing schizophrenia, cannabis-induced psychotic disorder must be excluded. This requires establishing the temporal relationship between cannabis use and psychotic symptoms — if symptoms preceded cannabis use or persisted for >1 month after cessation, a primary psychotic disorder is more likely. A urine drug screen confirms current use. Duration of 5 months approaches schizophrenia threshold (≥6 months) but differentiating primary from substance-induced psychosis changes management significantly.",
+  },
+  {
+    id: 9, topic: "Psychosis",
+    q: "A 25-year-old woman presents with her first episode of psychosis. She has persecutory delusions and auditory hallucinations. After full assessment, schizophrenia is diagnosed. She is started on risperidone 2 mg daily.\n\nAfter 3 months, she reports muscle stiffness, restlessness, and an inability to sit still. Which of the following best describes her symptoms?",
+    options: ["A. Negative symptoms of schizophrenia", "B. Extrapyramidal side effects (EPS) of risperidone", "C. Symptoms of relapse requiring dose increase", "D. Neuroleptic malignant syndrome"],
+    answer: "B",
+    explanation: "Risperidone, like other D2 antagonist antipsychotics, commonly causes extrapyramidal side effects including drug-induced Parkinsonism (rigidity, bradykinesia), akathisia (subjective restlessness, inability to sit still), and dystonia. These are not signs of relapse. Neuroleptic malignant syndrome presents with hyperthermia, rigidity, autonomic instability, and elevated CK — a medical emergency distinct from EPS. Management includes dose reduction, switching to a lower-EPS agent (e.g. quetiapine, clozapine), or adding an anticholinergic.",
+  },
+  {
+    id: 10, topic: "Psychosis",
+    q: "A 34-year-old man with a 10-year history of schizophrenia has had three relapses in the past 2 years, each linked to antipsychotic non-adherence. He is currently stable on oral olanzapine 15 mg daily.\n\nWhich of the following is the most appropriate strategy to reduce future relapse risk?",
+    options: ["A. Add a second antipsychotic for greater receptor coverage", "B. Switch to a long-acting injectable (LAI) antipsychotic", "C. Increase olanzapine to 20 mg and monitor monthly", "D. Add lithium as a mood stabiliser to prevent relapses"],
+    answer: "B",
+    explanation: "Non-adherence is the most common cause of relapse in schizophrenia. Long-acting injectable (LAI) antipsychotics (e.g. paliperidone palmitate, aripiprazole monohydrate) deliver medication monthly or every 3 months, eliminating the daily adherence barrier. LAIs reduce relapse rates significantly compared to oral antipsychotics in non-adherent patients. Adding a second antipsychotic (polypharmacy) increases side effect burden without evidence of superiority. Lithium is not indicated for relapse prevention in schizophrenia.",
+  },
+  // ── OCD ─────────────────────────────────────────────────────────────────────
+  {
+    id: 11, topic: "OCD",
+    q: "A 28-year-old nurse presents with recurrent intrusive thoughts that she may have harmed patients by giving incorrect doses. She knows these thoughts are irrational but cannot stop them. To neutralise her anxiety, she re-checks drug charts 8–10 times per patient and washes her hands up to 40 times per shift. She spends 3 hours daily on these rituals and is considering resigning.\n\nWhich of the following best describes the nature of her intrusive thoughts?",
+    options: ["A. Ego-syntonic overvalued ideas", "B. Ego-dystonic obsessions", "C. Delusional beliefs with partial insight", "D. Ruminations typical of major depressive disorder"],
+    answer: "B",
+    explanation: "OCD obsessions are ego-dystonic — they are experienced as intrusive, unwanted, and contrary to the patient's values, causing significant distress. The patient recognises they are irrational but cannot suppress them. Ego-syntonic ideas (e.g. in OCPD) are consistent with one's values and cause less distress. Ruminations in depression are repetitive negative thoughts focused on mood, loss, or failure, without compulsive neutralising behaviour. Delusions lack insight.",
+  },
+  {
+    id: 12, topic: "OCD",
+    q: "A 31-year-old man presents with moderate-to-severe OCD (Y-BOCS score 24) characterised by contamination obsessions and handwashing compulsions. He has had no prior treatment.\n\nWhich of the following is the most appropriate first-line management?",
+    options: ["A. Psychoeducation alone and watchful waiting for 3 months", "B. Diazepam 5 mg twice daily to reduce anxiety", "C. CBT with Exposure and Response Prevention (ERP) combined with an SSRI at OCD dosing", "D. Low-dose SSRI alone for 6 weeks before considering psychological treatment"],
+    answer: "C",
+    explanation: "For moderate-to-severe OCD (Y-BOCS ≥16), combined CBT with ERP and an SSRI is superior to either alone. ERP is the gold-standard psychological treatment — the patient is exposed to the feared stimulus (e.g. touching a surface) while refraining from the compulsion, until anxiety naturally decreases (habituation). SSRIs for OCD require higher doses than for depression (e.g. sertraline up to 200 mg) and a longer trial (12 weeks minimum). Benzodiazepines are not indicated and may worsen OCD long-term by reducing tolerance to anxiety.",
+  },
+  // ── ANXIETY ─────────────────────────────────────────────────────────────────
+  {
+    id: 13, topic: "Anxiety Disorders",
+    q: "A 36-year-old accountant presents with an 8-month history of excessive worry about work performance, his children's health, and finances — despite no objective reasons for concern. He describes difficulty controlling the worry, restlessness, muscle tension across his shoulders, fatigue, and poor concentration. Sleep onset takes over an hour. GAD-7 score: 16.\n\nWhich of the following is the most appropriate first-line pharmacological treatment?",
+    options: ["A. Alprazolam 0.5 mg three times daily", "B. Sertraline 50 mg daily, titrating to 100 mg", "C. Haloperidol 1 mg daily to reduce agitation", "D. Propranolol 40 mg as needed for anxiety episodes"],
+    answer: "B",
+    explanation: "SSRIs (e.g. sertraline, escitalopram) and SNRIs (e.g. venlafaxine) are first-line pharmacological treatments for GAD. GAD-7 score of 16 indicates severe anxiety warranting both CBT and pharmacotherapy. Benzodiazepines (alprazolam) may provide short-term relief but are associated with dependence and rebound anxiety — not recommended for long-term GAD management. Haloperidol is not indicated for GAD. Propranolol addresses peripheral autonomic symptoms but has no evidence for GAD.",
+  },
+  {
+    id: 14, topic: "Anxiety Disorders",
+    q: "A 24-year-old woman presents to the emergency department after her third visit this month. Each episode involves sudden intense fear, palpitations, chest tightness, shortness of breath, dizziness, and a sense that she is dying, peaking within 10 minutes and resolving within 30 minutes. All cardiac investigations have been normal. Between episodes she is persistently worried about having another attack and has stopped driving.\n\nWhich of the following is the most likely diagnosis?",
+    options: ["A. Generalised anxiety disorder", "B. Panic disorder", "C. Somatic symptom disorder", "D. Cardiac arrhythmia"],
+    answer: "B",
+    explanation: "Panic disorder is characterised by recurrent unexpected panic attacks (discrete episodes of intense fear with ≥4 somatic/cognitive symptoms, peaking within 10 minutes) followed by ≥1 month of persistent concern about future attacks or maladaptive behavioural changes (e.g. avoiding driving). GAD involves chronic diffuse worry, not discrete attacks. Somatic symptom disorder involves chronic distressing physical symptoms, not episodic attacks. Normal cardiac investigations make arrhythmia unlikely.",
+  },
+  {
+    id: 15, topic: "Anxiety Disorders",
+    q: "A 19-year-old student reports intense fear and avoidance of eating in the university cafeteria, speaking in tutorials, and attending social gatherings. He fears he will say something embarrassing or that others will notice him blushing. This has significantly limited his academic participation and friendships. Symptoms began in secondary school.\n\nWhat is the most appropriate initial treatment?",
+    options: ["A. Propranolol 40 mg daily to suppress physical symptoms", "B. CBT with exposure therapy targeting social situations", "C. Clonazepam 1 mg before social situations", "D. Mirtazapine 15 mg at night for anxiety and sleep"],
+    answer: "B",
+    explanation: "Social anxiety disorder (social phobia) is best treated with CBT incorporating graduated exposure to feared social situations, cognitive restructuring of catastrophic beliefs, and skills training. CBT has the strongest evidence base and treats the underlying cognitive-behavioural maintaining cycle. SSRIs (sertraline, escitalopram) are first-line pharmacotherapy if CBT alone is insufficient. Propranolol addresses peripheral symptoms only. Benzodiazepines carry dependency risk and are not recommended as first-line. Mirtazapine is not indicated for social anxiety as a first-line.",
+  },
+  // ── PSYCHOPHARMACOLOGY ──────────────────────────────────────────────────────
+  {
+    id: 16, topic: "Psychopharmacology",
+    q: "A 48-year-old man with treatment-resistant depression has failed two adequate trials of SSRIs. His psychiatrist prescribes phenelzine, a monoamine oxidase inhibitor (MAOI).\n\nWhich of the following dietary instructions is most important to give this patient?",
+    options: ["A. Avoid all caffeine-containing beverages", "B. Avoid tyramine-rich foods such as aged cheese and cured meats", "C. Maintain a low-carbohydrate diet to prevent weight gain", "D. Avoid vitamin B6-containing foods"],
+    answer: "B",
+    explanation: "MAOIs irreversibly inhibit monoamine oxidase A and B, which normally metabolises tyramine in the gut. Eating tyramine-rich foods (aged cheese, cured meats, fermented products, broad beans) while on a MAOI causes accumulation of tyramine, leading to massive noradrenaline release and a hypertensive crisis — a potentially fatal emergency. Caffeine restriction is advisable but not the most critical safety instruction. Carbohydrate and B6 restrictions are not relevant.",
+  },
+  {
+    id: 17, topic: "Psychopharmacology",
+    q: "A 55-year-old woman on lithium for Bipolar I disorder presents with a 2-day history of coarse tremor, confusion, nausea, vomiting, and diarrhoea. Her last lithium level 3 months ago was 0.8 mmol/L. She recently started ibuprofen for knee pain.\n\nWhat is the most likely explanation for her current symptoms?",
+    options: ["A. Lithium discontinuation syndrome", "B. Lithium toxicity precipitated by NSAID use", "C. Bipolar depressive relapse with somatic features", "D. Viral gastroenteritis coinciding with lithium therapy"],
+    answer: "B",
+    explanation: "NSAIDs (e.g. ibuprofen) reduce renal prostaglandin synthesis, decreasing renal blood flow and impairing lithium excretion — raising lithium levels significantly. Lithium toxicity presents with coarse tremor (vs fine tremor at therapeutic levels), confusion, GI symptoms, and in severe cases, seizures and coma. This is a medical emergency: lithium must be stopped, electrolytes and lithium level checked urgently, and aggressive hydration commenced. Patients on lithium must be warned to avoid NSAIDs.",
+  },
+  {
+    id: 18, topic: "Psychopharmacology",
+    q: "A 33-year-old woman with schizophrenia is switched to clozapine after failing two antipsychotics. After 3 weeks, she develops a fever, sore throat, and malaise. Her full blood count shows an absolute neutrophil count (ANC) of 0.4 × 10⁹/L.\n\nWhat is the most appropriate immediate action?",
+    options: ["A. Reduce the clozapine dose by half and recheck the ANC in 1 week", "B. Stop clozapine immediately and do not rechallenge", "C. Add a broad-spectrum antibiotic and continue clozapine", "D. Switch to olanzapine and monitor the ANC weekly"],
+    answer: "B",
+    explanation: "An ANC <0.5 × 10⁹/L indicates agranulocytosis — the most serious haematological complication of clozapine, occurring in approximately 0.5–1% of patients. Clozapine must be stopped immediately and permanently. Rechallenging after agranulocytosis is contraindicated due to risk of recurrence and death from sepsis. This is why clozapine requires mandatory weekly FBC monitoring for the first 18 weeks, then fortnightly. Continuing clozapine or dose reduction is dangerous.",
+  },
+  // ── FORENSIC / RISK ─────────────────────────────────────────────────────────
+  {
+    id: 19, topic: "Risk Assessment",
+    q: "A 40-year-old man with paranoid schizophrenia is brought by police after threatening his neighbour with a knife. He believes the neighbour is poisoning his water supply. He is currently unmedicated. He has a previous conviction for assault 5 years ago during a psychotic episode. He lives alone.\n\nWhich of the following factors most significantly elevates his risk of future violence?",
+    options: ["A. His age and male sex", "B. Active psychotic symptoms with command hallucinations targeting a specific person", "C. Living alone without social support", "D. His previous conviction for assault"],
+    answer: "B",
+    explanation: "While all listed factors contribute to risk, active psychotic symptoms — particularly command hallucinations instructing harm to a specific, identified person — represent the highest acuity dynamic risk factor requiring immediate intervention. Static risk factors (previous violence, male sex, age) contribute to overall risk but do not change. Dynamic factors (active psychosis, non-adherence) are modifiable and are the target of immediate management. Targeted threats to a named individual significantly elevate imminent risk.",
+  },
+  {
+    id: 20, topic: "Risk Assessment",
+    q: "A 22-year-old woman is assessed in the emergency department after superficially cutting her forearms with a razor. She reports doing this 'to feel something' and denies wanting to die. She has no psychiatric history and is otherwise well. She has a supportive family.\n\nWhich of the following best describes her presentation?",
+    options: ["A. A suicide attempt requiring immediate psychiatric admission", "B. Non-suicidal self-injury (NSSI) requiring safety planning and outpatient follow-up", "C. Borderline personality disorder requiring inpatient stabilisation", "D. Factitious disorder requiring medical team consultation"],
+    answer: "B",
+    explanation: "Non-suicidal self-injury (NSSI) refers to deliberate self-harm without suicidal intent, often serving an emotional regulation function ('to feel something'). It is distinguished from a suicide attempt by the absence of intent to die. While NSSI increases long-term suicide risk and requires clinical attention, it does not mandate inpatient admission in the absence of suicidal ideation, psychosis, or inability to maintain safety. A diagnosis of BPD requires a full psychiatric assessment — it cannot be made in an ED setting on a single presentation. Safety planning, follow-up, and psychoeducation are appropriate.",
+  },
+  // ── CHILD & ADOLESCENT ──────────────────────────────────────────────────────
+  {
+    id: 21, topic: "Child & Adolescent Psychiatry",
+    q: "A 9-year-old boy is referred by his school for persistent inattention, failure to complete tasks, losing belongings, difficulty following instructions, and disruptive behaviour in class. His mother reports similar difficulties at home. These problems have been present since age 5. Physical examination and hearing test are normal. IQ testing is in the average range.\n\nWhich of the following is the most appropriate first-line management for this child?",
+    options: ["A. Methylphenidate immediately as it is the most effective treatment", "B. Parent training and behavioural interventions as first-line for a child under 12", "C. School transfer to a smaller class with no further treatment", "D. Low-dose risperidone to reduce disruptive behaviour"],
+    answer: "B",
+    explanation: "For ADHD in children under 12, NICE and international guidelines recommend behavioural interventions (parent training programmes, teacher strategies) as first-line, reserving medication for cases where behavioural interventions are insufficient or impairment is severe. Methylphenidate is effective and may be considered if behaviour therapy fails or in severe cases, but is not automatically first-line in this age group. Risperidone is not indicated for ADHD. School transfer alone does not address the underlying condition.",
+  },
+  {
+    id: 22, topic: "Child & Adolescent Psychiatry",
+    q: "A 15-year-old girl presents with a 6-month history of recurrent episodes of binge eating followed by self-induced vomiting, occurring at least twice weekly. She is of normal weight and is very concerned about her body shape. She denies restricting intake between episodes. Physical examination reveals dental erosion and bilateral parotid enlargement.\n\nWhich of the following is the most likely diagnosis?",
+    options: ["A. Anorexia nervosa, purging subtype", "B. Bulimia nervosa", "C. Binge eating disorder", "D. Avoidant/restrictive food intake disorder (ARFID)"],
+    answer: "B",
+    explanation: "Bulimia nervosa is characterised by recurrent binge eating followed by compensatory behaviours (purging, excessive exercise, laxative use) occurring ≥1 per week for ≥3 months, with self-evaluation unduly influenced by body shape and weight. Normal or above-normal weight distinguishes it from anorexia nervosa. Dental erosion and parotid enlargement are classic signs of recurrent vomiting. Binge eating disorder involves binges without compensatory behaviours. ARFID is characterised by food avoidance based on sensory properties, not body image concerns.",
+  },
+  // ── SLEEP ───────────────────────────────────────────────────────────────────
+  {
+    id: 23, topic: "Sleep Disorders",
+    q: "A 44-year-old obese man with hypertension is referred for assessment of excessive daytime sleepiness. His wife reports he snores loudly and appears to stop breathing for several seconds at a time during sleep. He scores 18 on the Epworth Sleepiness Scale. BMI is 34 kg/m².\n\nWhich of the following is the most appropriate next investigation?",
+    options: ["A. Overnight polysomnography (sleep study)", "B. Thyroid function tests to exclude hypothyroidism", "C. MRI brain to exclude a structural cause", "D. Urine drug screen to exclude sedative use"],
+    answer: "A",
+    explanation: "The presentation is classic for obstructive sleep apnoea (OSA): obesity, hypertension, witnessed apnoeas, loud snoring, and daytime somnolence. Polysomnography (or home sleep testing in uncomplicated cases) is the diagnostic gold standard, measuring apnoea-hypopnoea index (AHI). Thyroid function should be checked as hypothyroidism can contribute, but OSA is the working diagnosis. MRI is not indicated without focal neurological signs. Diagnosis must be confirmed before CPAP is initiated.",
+  },
+  // ── SUBSTANCE USE ───────────────────────────────────────────────────────────
+  {
+    id: 24, topic: "Substance Use Disorders",
+    q: "A 38-year-old man with alcohol use disorder is admitted for medically supervised detoxification. On day 2 of admission he develops tremor, diaphoresis, tachycardia, hypertension, and agitation. He has had one previous detoxification admission.\n\nWhich of the following is the most appropriate medication for managing his withdrawal?",
+    options: ["A. Haloperidol 5 mg to manage agitation", "B. Chlordiazepoxide using a symptom-triggered protocol", "C. Methadone substitution therapy", "D. Naltrexone to reduce alcohol craving"],
+    answer: "B",
+    explanation: "Benzodiazepines are the gold standard for alcohol withdrawal management. Chlordiazepoxide (long-acting) is first-line in the UK and GCC; diazepam is an alternative. CIWA-Ar–guided (symptom-triggered) dosing is preferred over fixed-dose regimens. Alcohol withdrawal can progress to delirium tremens and seizures — a medical emergency. Haloperidol does not prevent withdrawal seizures and may lower the seizure threshold. Methadone is used for opioid dependence. Naltrexone is for relapse prevention after detoxification, not acute withdrawal.",
+  },
 ];
+
 
 function MCQPractice({ progress, setProgress, user }) {
   const [mcqs, setMcqs] = useState(SEED_MCQS);
@@ -5039,7 +5214,7 @@ function MCQPractice({ progress, setProgress, user }) {
     try {
       const result = await askAI(
         "mcq",
-        [{ role: "user", content: `Generate a psychiatry MCQ on the topic: ${topic}` }],
+        [{ role: "user", content: `Generate one SCFHS-standard SBA psychiatry question (4 options A–D, full clinical vignette stem, higher-order cognitive) on the topic: ${topic}` }],
         { topic },
         session
       );
@@ -5118,7 +5293,7 @@ function MCQPractice({ progress, setProgress, user }) {
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flex: 1 }}>
           <select value={topic} onChange={e => setTopic(e.target.value)} style={{ ...S.input, width: "auto", flex: 1 }}>
-            {["Mood Disorders", "Psychosis", "Anxiety Disorders", "Personality Disorders", "Dementia", "Child Psychiatry", "Substance Use", "Forensic Psychiatry"].map(t => <option key={t}>{t}</option>)}
+            {["Mood Disorders", "Bipolar Disorder", "Psychosis", "OCD", "Anxiety Disorders", "Psychopharmacology", "Risk Assessment", "Child & Adolescent Psychiatry", "Sleep Disorders", "Substance Use Disorders", "Personality Disorders", "Forensic Psychiatry"].map(t => <option key={t}>{t}</option>)}
           </select>
           <button style={S.btn()} onClick={generateMCQ} disabled={generating}>{generating ? "Generating…" : "AI Generate ✨"}</button>
         </div>
