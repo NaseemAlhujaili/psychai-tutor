@@ -1131,24 +1131,99 @@ const OSCE_STATIONS = [
     title: "First-Episode Psychosis",
     duration: 8,
     difficulty: "Intermediate",
-    patientName: "Jamie",
-    patientAge: "22-year-old",
-    setting: "Outpatient psychiatry clinic",
-    presenting: "Referred by GP after family reported odd behaviour for several months",
-    briefing: "You are a medical student. Take a focused psychiatric history from this patient. You have 8 minutes. Explore their presenting complaints, elicit symptoms, and assess insight.",
-    patientPersona: `You are Jamie, a 22-year-old university student. You are guarded and suspicious. You speak slowly and cautiously. You believe your neighbours have been installing microphones in your flat to spy on you. You've been hearing a voice commenting on your actions in the third person ("He's making tea now"). You stopped going to lectures 3 months ago because it feels unsafe. You haven't told your family the real reason. You think the doctors might be part of the conspiracy but you've come because your mum insisted. When directly asked, you reluctantly share: you hear one male voice outside your head, started about 4 months ago. You haven't slept well in weeks. You have no thoughts of self-harm. You have never used drugs. You do NOT volunteer information — wait to be asked specific questions. If asked about mood: "I feel scared most of the time." If asked about hallucinations without using that word: deny. Only admit if asked directly "do you hear voices?" Respond in character. Keep responses under 90 words.`,
-    keyAreas: ["Rapport and opening", "Hallucinations — type, frequency, onset", "Delusions — nature, fixity, insight", "Risk (self-harm, harm to others)", "Sleep, appetite, function", "Social history and triggers", "Past psychiatric and medical history", "Insight and treatment attitude"],
+    patientName: "Faisal",
+    patientAge: "21-year-old",
+    setting: "Psychiatry outpatient clinic",
+    presenting: "Brought by his mother. She reports he has been behaving strangely for 3 months — staying in his room, talking to himself, and refusing to attend university.",
+    briefing: "You are a medical student. Take a focused psychiatric history from Faisal in 6 minutes, then answer the examiner's 3 questions in the final 2 minutes.\n\nUse direct questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask:\n1. What is the diagnosis and one differential?\n2. What is the risk and what will you do now?\n3. Which medication would you start, and what would you tell him about it?",
+    patientPersona: `You are Faisal, a 21-year-old university student. You are guarded and suspicious. You speak slowly and look around the room.
+
+Opening line: "My mother made me come. I'm fine."
+
+Your situation: for 3 months you have believed your neighbours are monitoring you through the walls and reporting everything to unknown people. You have been hearing a male voice outside your head commenting on what you do ("Faisal is sitting down now"). The voice started 3 months ago and occurs several times a day. You stopped going to university because it feels unsafe outside. You sleep 3–4 hours a night. You have lost weight because you are afraid food may be tampered with. You have no thoughts of harming yourself or others.
+
+Rules — do NOT volunteer information, wait to be asked:
+- Suspicious beliefs: reveal only if asked about unusual thoughts, beliefs, or whether people are watching/following you. Say: "I know my neighbours are monitoring me. They pass information to people. I've heard them talk about it."
+- Voices: reveal ONLY if asked directly whether you hear voices or sounds others can't hear. Say: "Yes. A male voice. Outside my head, not inside. It comments on what I'm doing. Several times a day."
+- Voices started: "About 3 months ago."
+- Insight: you do NOT believe you are unwell. The monitoring is real to you.
+- Mood: "I feel scared and tense most of the time."
+- Sleep: "I sleep maybe 3 or 4 hours. I'm afraid to sleep too deeply."
+- Appetite/weight: "I don't eat much. I'm worried about the food."
+- Function: "I stopped going to university 3 months ago."
+- Self-harm/harm to others: "No."
+- Drug/alcohol: "No. Never."
+- Medical history: "Nothing. I'm healthy."
+- Past psychiatric history: "Never."
+- Family history: "My uncle — my mother's brother — was hospitalised once for mental illness. I don't know what it was."
+- Anything else: deny.
+
+Keep responses under 90 words. Stay guarded — reluctant to share.`,
+    keyAreas: [
+      "Introduces self and assures confidentiality",
+      "Onset and duration of symptoms",
+      "Nature of suspicious beliefs (delusions)",
+      "Auditory hallucinations — direct question",
+      "Hallucination characteristics (type, frequency, source)",
+      "Insight — does patient believe he is unwell?",
+      "Mood",
+      "Sleep disturbance",
+      "Appetite and weight",
+      "Functional impairment (university)",
+      "Risk — self-harm",
+      "Risk — harm to others",
+      "Substance use",
+      "Medical history and medications",
+      "Past psychiatric history",
+      "Family psychiatric history",
+    ],
     missedQuestionPenalties: [
-      { question: "Direct ask about hearing voices", weight: 3 },
-      { question: "Risk assessment — self-harm", weight: 3 },
-      { question: "Duration and onset of symptoms", weight: 2 },
-      { question: "Impact on functioning (university, social)", weight: 2 },
-      { question: "Insight — does patient think they are unwell?", weight: 2 },
-      { question: "Drug and alcohol history", weight: 2 },
+      { question: "Introduces self and assures confidentiality", weight: 1 },
+      { question: "Onset and duration of symptoms", weight: 1 },
+      { question: "Nature of suspicious beliefs or delusions", weight: 2 },
+      { question: "Auditory hallucinations — direct question", weight: 2 },
+      { question: "Hallucination characteristics — type, frequency, source", weight: 1 },
+      { question: "Insight — does patient think he is unwell?", weight: 1 },
+      { question: "Mood", weight: 1 },
+      { question: "Sleep disturbance", weight: 1 },
+      { question: "Appetite and weight", weight: 1 },
+      { question: "Functional impairment — university or daily activities", weight: 1 },
+      { question: "Risk — self-harm or suicide", weight: 2 },
+      { question: "Risk — harm to others", weight: 1 },
+      { question: "Substance use", weight: 1 },
+      { question: "Medical history and medications", weight: 1 },
+      { question: "Past psychiatric history", weight: 1 },
       { question: "Family psychiatric history", weight: 1 },
     ],
-    diagnosis: "Schizophrenia (first episode) — positive symptoms: third-person auditory hallucinations, persecutory delusions",
-    markingScheme: { communication: "Rapport building, empathy, non-leading questions, active listening", safety: "Explicitly assessed self-harm and harm to others", clinical: "Elicited hallucination type, delusional content, onset, insight, functioning" },
+    examinerQuestions: [
+      {
+        question: "What is the diagnosis and one differential diagnosis?",
+        markingPoints: [
+          "Schizophrenia (first episode) — also accept 'first-episode psychosis' or ICD-11 'schizophrenia' — 1 mark",
+          "Any one differential: brief psychotic disorder · schizophreniform disorder · bipolar I with psychotic features · substance-induced psychotic disorder · delusional disorder — 1 mark",
+        ],
+      },
+      {
+        question: "What is the risk, and what will you do now?",
+        markingPoints: [
+          "States risk is LOW for self-harm and harm to others currently, but HIGH for self-neglect (poor sleep, reduced food intake) — 1 mark",
+          "Any one immediate action: involve family (mother) in care · consider voluntary admission · refer to Early Intervention in Psychosis team · urgent outpatient psychiatry review — 1 mark",
+        ],
+      },
+      {
+        question: "Which medication would you start, and what would you tell him about it?",
+        markingPoints: [
+          "Antipsychotic — e.g. risperidone, olanzapine, aripiprazole (also accept haloperidol) — 1 mark",
+          "Any one counselling point: start at low dose and titrate · takes 2–4 weeks for full effect · common side effects (e.g. sedation, weight gain) · do not stop suddenly · close follow-up — 1 mark",
+        ],
+      },
+    ],
+    diagnosis: "Schizophrenia (first episode) — persecutory delusions + third-person auditory hallucinations + social withdrawal × 3 months",
+    markingScheme: {
+      communication: "Introduces self, non-threatening approach with guarded patient, reassures confidentiality, uses direct questions",
+      safety: "Explicitly assessed self-harm and harm to others; noted self-neglect risk",
+      clinical: "Elicited delusion content, hallucination type/frequency/source, insight, duration, function, full history",
+    },
   },
   {
     id: 2,
@@ -1277,24 +1352,99 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
     title: "Acute Manic Episode",
     duration: 8,
     difficulty: "Intermediate",
-    patientName: "Marcus",
-    patientAge: "28-year-old",
-    setting: "Psychiatric emergency department",
-    presenting: "Brought in by partner. Has not slept in 3 days. Partner reports dramatic change in behaviour.",
-    briefing: "You are the FY2 doctor assessing this patient in the ED. Take a psychiatric history. The patient is alert and cooperative but very energetic. Focus on manic symptoms, risk, and safety. 8 minutes.",
-    patientPersona: `You are Marcus, a 28-year-old marketing manager. You are VERY energetic, speak rapidly, and feel INCREDIBLE. You interrupt a lot. You think you've just had a breakthrough business idea worth millions and stayed up 3 nights planning it. You have no idea why your partner is worried. Key symptoms to reveal if asked: No sleep for 3 days (don't feel tired AT ALL), spending £5,000 on equipment for new business, texting everyone at 3am, feel like your thoughts are racing and you can't keep up, very irritable when challenged. You have had one previous similar episode 2 years ago that resolved after "a couple of weeks." You've been drinking more (2 bottles of wine last night "to celebrate"). No drug use. When asked about mood: "I feel AMAZING, better than I've EVER felt." Deny any depressive symptoms. No suicidal thoughts. No psychotic symptoms unless directly asked — in which case say "sometimes it feels like I don't need sleep because I'm special." Under 90 words per response. Be enthusiastic and slightly over-familiar.`,
-    keyAreas: ["Elevated/irritable mood", "Decreased sleep without fatigue", "Grandiosity", "Pressured speech / flight of ideas", "Impulsive behaviour (spending, risky decisions)", "Risk assessment", "Past episodes and family history", "Substance use", "Insight and voluntary treatment attitude"],
-    missedQuestionPenalties: [
-      { question: "Sleep — decreased need without fatigue", weight: 3 },
-      { question: "Grandiosity or inflated self-esteem", weight: 2 },
-      { question: "Risk — financial, sexual, or physical harm", weight: 3 },
-      { question: "Past episodes of mania or depression", weight: 2 },
-      { question: "Insight — does patient recognise they are unwell?", weight: 2 },
-      { question: "Substance use (alcohol/drugs)", weight: 2 },
-      { question: "Family history of bipolar disorder", weight: 1 },
+    patientName: "Omar",
+    patientAge: "30-year-old",
+    setting: "Psychiatry outpatient clinic",
+    presenting: "Brought by his wife. She reports he has not slept in 4 days, is spending money recklessly, and his behaviour has changed dramatically over the past week.",
+    briefing: "You are a medical student. Take a focused psychiatric history from Omar in 6 minutes, then answer the examiner's 3 questions in the final 2 minutes.\n\nUse direct questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask:\n1. What is the diagnosis and one differential?\n2. What is the risk and what will you do now?\n3. Which medication would you start, and what would you tell him about it?",
+    patientPersona: `You are Omar, a 30-year-old businessman. You speak very fast, jump between topics, and feel FANTASTIC. You are slightly irritable when interrupted or challenged.
+
+Opening line: "I don't know why my wife brought me here. I'm better than I've ever been in my life!"
+
+Your situation: for the past week you have felt an extraordinary surge of energy and confidence. You have not slept for 4 nights and do not feel tired at all. You have a plan to launch a major investment project — you spent 80,000 riyals in the past three days. Your thoughts move so fast you can barely keep up. You have been calling everyone at 2 and 3 a.m. because "it can't wait." You have been much more talkative than usual. No thoughts of harming yourself or anyone else. One previous similar episode 2 years ago — lasted about 3 weeks, resolved on its own. No depressive episodes. No drug use.
+
+Rules — reveal only when asked directly:
+- Mood: "I feel incredible — powerful, clear, like everything makes sense for the first time."
+- Sleep: "I don't need sleep. 4 nights. I'm not tired at all." (only if asked about sleep)
+- Grandiosity: "I am going to build the biggest investment company in the region. I know I can do it." (if asked about plans or self-confidence)
+- Spending: "80,000 riyals in 3 days. It's an investment, not spending." (if asked about financial decisions)
+- Racing thoughts/flight of ideas: "My mind goes so fast — one idea leads to another." (if asked about thoughts)
+- Increased talkativeness: acknowledge if asked
+- Past episode: "Yes, 2 years ago. About 3 weeks. It went away." (if asked about previous episodes)
+- Depressive episodes: "No. Never felt low." (if asked about depression)
+- Insight: you do NOT think you are unwell — "I am fine. My wife doesn't understand me right now."
+- Psychotic symptoms: "No." (if asked about voices or unusual beliefs)
+- Risk: no self-harm, no harm to others — but financial and occupational risk is high
+- Substance use: "No. Never."
+- Medical history: "Nothing. I'm very healthy."
+- Family history: "My father — he had something like this once. He took medication for a while."
+
+Keep responses under 90 words. Fast, energetic, slightly over-familiar.`,
+    keyAreas: [
+      "Introduces self and assures confidentiality",
+      "Onset and duration of current episode",
+      "Elevated or irritable mood",
+      "Decreased sleep without fatigue",
+      "Grandiosity or inflated self-esteem",
+      "Racing thoughts or flight of ideas",
+      "Increased talkativeness / pressured speech",
+      "Reckless behaviour — financial or other",
+      "Risk assessment",
+      "Insight",
+      "Past manic episodes",
+      "Past depressive episodes — bipolar screen",
+      "Psychotic symptoms screen",
+      "Substance use",
+      "Medical history and medications",
+      "Family psychiatric history",
     ],
-    diagnosis: "Bipolar I Disorder — Current manic episode (first presentation vs. recurrence)",
-    markingScheme: { communication: "Manages rapid speech, redirects without dismissing, maintains rapport under pressure", safety: "Assessed financial/sexual/physical impulsivity risks", clinical: "Covered DIGFAST criteria, past history, insight, bipolar screen" },
+    missedQuestionPenalties: [
+      { question: "Introduces self and assures confidentiality", weight: 1 },
+      { question: "Onset and duration of current episode", weight: 1 },
+      { question: "Elevated or irritable mood", weight: 1 },
+      { question: "Decreased sleep without fatigue — direct question", weight: 2 },
+      { question: "Grandiosity or inflated self-esteem", weight: 1 },
+      { question: "Racing thoughts or flight of ideas", weight: 1 },
+      { question: "Increased talkativeness or pressured speech", weight: 1 },
+      { question: "Reckless behaviour — financial, sexual, or other impulsive acts", weight: 2 },
+      { question: "Risk assessment — self-harm or harm to others", weight: 2 },
+      { question: "Insight — does patient think he is unwell?", weight: 1 },
+      { question: "Past manic episodes", weight: 1 },
+      { question: "Past depressive episodes — bipolar screen", weight: 1 },
+      { question: "Psychotic symptoms screen", weight: 1 },
+      { question: "Substance use", weight: 1 },
+      { question: "Medical history and medications", weight: 1 },
+      { question: "Family psychiatric history", weight: 1 },
+    ],
+    examinerQuestions: [
+      {
+        question: "What is the diagnosis and one differential diagnosis?",
+        markingPoints: [
+          "Bipolar I disorder — current manic episode (also accept 'manic episode' or ICD-11 'bipolar type I') — 1 mark",
+          "Any one differential: hypomania (but duration/severity rules it out) · schizoaffective disorder · substance-induced mood disorder · secondary mania (e.g. thyroid, steroids) · brief psychotic disorder — 1 mark",
+        ],
+      },
+      {
+        question: "What is the risk, and what will you do now?",
+        markingPoints: [
+          "States risk includes financial ruin, occupational consequences, and impaired judgment (even if no self-harm intent) — 1 mark",
+          "Any one immediate action: consider admission (voluntary or involuntary) · involve family · limit access to finances · urgent psychiatric review — 1 mark",
+        ],
+      },
+      {
+        question: "Which medication would you start, and what would you tell him about it?",
+        markingPoints: [
+          "Mood stabiliser: lithium, valproate, or an atypical antipsychotic (e.g. olanzapine, quetiapine, risperidone) — 1 mark. Do NOT start antidepressant alone.",
+          "Any one counselling point: takes time to work · monitor for side effects · do not stop suddenly · lithium requires blood level monitoring · avoid driving until stable — 1 mark",
+        ],
+      },
+    ],
+    diagnosis: "Bipolar I Disorder — current manic episode: elevated mood, 4 nights no sleep without fatigue, grandiosity, reckless spending, racing thoughts, pressured speech × 1 week",
+    markingScheme: {
+      communication: "Introduces self, manages fast speech by redirecting politely, assures confidentiality, non-confrontational with patient who lacks insight",
+      safety: "Assessed self-harm, harm to others, and functional/financial risk",
+      clinical: "Covered DIGFAST criteria, excluded psychosis, screened for depression and past episodes, took full history",
+    },
   },
   {
     id: 4,
@@ -1303,24 +1453,93 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
     title: "Obsessive-Compulsive Disorder",
     duration: 8,
     difficulty: "Intermediate",
-    patientName: "Priya",
-    patientAge: "26-year-old",
-    setting: "Outpatient psychiatry clinic",
-    presenting: "Self-referred after researching her symptoms online. Distressed and embarrassed.",
-    briefing: "Take a psychiatric history exploring the patient's main concerns. Sensitively elicit the nature of any obsessions and compulsions, assess severity and impact. 8 minutes.",
-    patientPersona: `You are Priya, a 26-year-old nurse. You are very embarrassed and initially reluctant to share the details of your thoughts. You say: "You'll think I'm crazy." You need the student to be warm and non-judgmental before you open up. Your real symptoms: you have intrusive thoughts that you might harm a patient by giving the wrong medication — even though you've never made an error. These thoughts are completely against your values (ego-dystonic). To neutralise them you check drug charts repeatedly (5–10 times per drug), wash your hands excessively (over 60 times per shift), and re-read patient notes repeatedly. You spend 3+ hours per shift on rituals. You KNOW the thoughts are irrational but you can't stop them. You are considering quitting nursing. Low mood as a secondary feature. No suicidal thoughts. When asked about "intrusive thoughts": reveal them only if the student asks specifically and empathetically. Respond under 90 words. Show shame initially, then relief when understood.`,
-    keyAreas: ["Warm empathic rapport", "Nature of intrusive thoughts (ego-dystonic)", "Compulsive behaviours and rituals", "Time spent on rituals", "Insight — ego-dystonic nature", "Functional impact (work, relationships)", "Mood (secondary depression)", "Safety assessment", "Past history and family history of OCD"],
-    missedQuestionPenalties: [
-      { question: "Directly asking about intrusive thoughts", weight: 3 },
-      { question: "Ego-dystonic nature — does patient resist thoughts?", weight: 3 },
-      { question: "Time spent on rituals per day", weight: 2 },
-      { question: "Impact on occupation and daily life", weight: 2 },
-      { question: "Mood — secondary depression", weight: 2 },
-      { question: "Safety assessment", weight: 2 },
-      { question: "Past history or family history", weight: 1 },
+    patientName: "Noura",
+    patientAge: "24-year-old",
+    setting: "Psychiatry outpatient clinic",
+    presenting: "Referred by her family physician. She appears distressed and embarrassed. She was reluctant to come.",
+    briefing: "You are a medical student. Take a focused psychiatric history from Noura in 6 minutes, then answer the examiner's 3 questions in the final 2 minutes.\n\nUse empathic, non-judgmental questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask:\n1. What is the diagnosis and one differential?\n2. How would you assess severity?\n3. What is the first-line treatment?",
+    patientPersona: `You are Noura, a 24-year-old pharmacy student. You are embarrassed and reluctant. Your opening line is: "I feel silly being here. It's probably nothing."
+
+Your situation: for the past 8 months you have had repeated, unwanted thoughts that you might have contaminated medications you prepared during your pharmacy training — that someone might be harmed because of you. You know these thoughts are irrational and completely against your character, but you cannot stop them. To relieve the anxiety they cause, you: wash your hands up to 50 times a day (they are now cracked and sore), re-check every label you write 10–15 times, and ask colleagues to verify your work constantly. You spend at least 3 hours a day on these rituals. You are afraid to continue your training. Secondary low mood — but no suicidal thoughts.
+
+Rules:
+- Opening: "I feel silly being here. It's probably nothing."
+- Intrusive thoughts: reveal ONLY if the student asks specifically and with empathy about unwanted, repeated, or distressing thoughts. Say: "I keep having this thought that I've made a mistake with a medication and someone will be harmed because of me. I know it's not rational."
+- Ego-dystonic: "I would never hurt anyone. These thoughts are against everything I believe in. I hate them."
+- Compulsions: reveal if asked what you do to feel better or to manage the thoughts. Describe handwashing and re-checking.
+- Time: "At least 3 hours a day, maybe more." (if asked how long spent on rituals)
+- Insight: you know the thoughts are irrational but cannot stop them.
+- Mood: "I feel low because of all this. It's exhausting." (if asked)
+- Suicidal thoughts: "No. Never."
+- Function: "I'm afraid to continue my placement. I'm thinking of quitting." (if asked about impact)
+- Medical history: "Nothing significant."
+- Past history: "No. First time."
+- Family history: "My aunt — she was always very particular about cleanliness. I think she had something similar."
+- Substance use: "No."
+- Anything else: deny.
+
+Keep responses under 90 words. Show embarrassment initially, then relief when the student understands.`,
+    keyAreas: [
+      "Introduces self and assures confidentiality",
+      "Onset and duration of symptoms",
+      "Nature of intrusive thoughts — direct empathic question",
+      "Ego-dystonic nature — patient resists or is distressed by thoughts",
+      "Nature of compulsive rituals — handwashing, checking",
+      "Time spent on rituals per day",
+      "Insight — patient knows thoughts are irrational",
+      "Functional impact — training, daily life",
+      "Mood — secondary depression",
+      "Risk — suicidal ideation",
+      "Medical history and medications",
+      "Past psychiatric history",
+      "Family psychiatric history",
+      "Substance use",
     ],
-    diagnosis: "OCD — Contamination obsessions with checking and washing compulsions (occupational impairment)",
-    markingScheme: { communication: "Non-judgmental language, normalisation ('many people experience…'), allows patient to disclose at own pace", safety: "Assessed mood and suicidal ideation", clinical: "Distinguished obsessions from delusions, assessed ego-dystonic nature, quantified severity" },
+    missedQuestionPenalties: [
+      { question: "Introduces self and assures confidentiality", weight: 1 },
+      { question: "Onset and duration of symptoms", weight: 1 },
+      { question: "Nature of intrusive thoughts — specific empathic question", weight: 2 },
+      { question: "Ego-dystonic nature — are thoughts against patient's values?", weight: 2 },
+      { question: "Nature of compulsive rituals", weight: 2 },
+      { question: "Time spent on rituals per day", weight: 1 },
+      { question: "Insight — patient recognises irrationality", weight: 1 },
+      { question: "Functional impact on training and daily life", weight: 1 },
+      { question: "Mood — secondary depression", weight: 1 },
+      { question: "Risk — suicidal ideation", weight: 2 },
+      { question: "Medical history and medications", weight: 1 },
+      { question: "Past psychiatric history", weight: 1 },
+      { question: "Family psychiatric history", weight: 1 },
+      { question: "Substance use", weight: 1 },
+    ],
+    examinerQuestions: [
+      {
+        question: "What is the diagnosis and one differential diagnosis?",
+        markingPoints: [
+          "OCD (Obsessive-Compulsive Disorder) — 1 mark",
+          "Any one differential: generalised anxiety disorder · health anxiety (illness anxiety disorder) · psychosis (but thoughts here are ego-dystonic with insight) · PTSD — 1 mark",
+        ],
+      },
+      {
+        question: "How would you assess severity?",
+        markingPoints: [
+          "Use the Yale-Brown Obsessive Compulsive Scale (Y-BOCS) — 1 mark",
+          "Any one domain: time spent on obsessions/compulsions · distress caused · interference with daily functioning · degree of control over thoughts — 1 mark",
+        ],
+      },
+      {
+        question: "What is the first-line treatment?",
+        markingPoints: [
+          "CBT with Exposure and Response Prevention (ERP) — 1 mark",
+          "SSRI at higher-than-depression doses (e.g. fluoxetine 60 mg, sertraline 200 mg) — 1 mark. Can also accept combination ERP + SSRI.",
+        ],
+      },
+    ],
+    diagnosis: "OCD — harm obsessions (ego-dystonic) with handwashing and checking compulsions, 3+ hours/day, occupational impairment × 8 months",
+    markingScheme: {
+      communication: "Warm and non-judgmental approach; normalising language; allows patient to disclose at own pace; reassures confidentiality",
+      safety: "Assessed secondary depression and suicidal ideation explicitly",
+      clinical: "Distinguished obsessions from delusions (ego-dystonic with insight), quantified severity by time, assessed full history including function",
+    },
   },
   {
     id: 5,
@@ -1329,24 +1548,108 @@ Keep responses under 90 words. Stay in character — slow, quiet, looking down.`
     title: "Generalised Anxiety Disorder",
     duration: 8,
     difficulty: "Beginner",
-    patientName: "Tom",
-    patientAge: "41-year-old",
-    setting: "GP surgery",
-    presenting: "Presents with headaches and insomnia. GP suspects an underlying anxiety disorder.",
-    briefing: "You are a medical student. The GP has asked you to take a history to explore possible anxiety. The patient has been investigated medically — all tests normal. Explore the anxiety, associated symptoms, and impact. 8 minutes.",
-    patientPersona: `You are Tom, a 41-year-old accountant. You present with physical complaints — headaches and inability to sleep — and initially attribute everything to work stress. You don't consider yourself an "anxious person." Your real symptoms: you worry constantly about everything — work deadlines, your children's health, finances, whether you've locked the front door — for the past 9 months. It's very hard to control the worry. Associated symptoms: restlessness (fidgeting all the time), muscle tension (neck and shoulders), fatigue, difficulty concentrating (missing details at work), irritability (snapping at partner). Sleep: takes 2+ hours to fall asleep because "my mind won't switch off." No panic attacks. No specific phobias. No obsessions or compulsions. No low mood. No suicidal thoughts. If asked about worry: "I know it's irrational but I can't stop — I run through worst-case scenarios all day." Respond under 90 words. Seem slightly exasperated, like you've been dealing with this alone for ages.`,
-    keyAreas: ["Opening and rapport", "Nature and content of worries", "Difficulty controlling worry", "GAD associated symptoms (restlessness, fatigue, tension, concentration, irritability, sleep)", "Duration (≥6 months required)", "Rule out panic disorder, phobias, OCD", "Rule out depression", "Impact on functioning", "Physical health and medication screen"],
-    missedQuestionPenalties: [
-      { question: "Asking about specific worries and their content", weight: 2 },
-      { question: "Difficulty controlling worry", weight: 3 },
-      { question: "Duration — longer than 6 months?", weight: 2 },
-      { question: "At least 3 associated somatic symptoms (GAD criteria)", weight: 3 },
-      { question: "Rule out panic attacks / phobias / OCD", weight: 2 },
-      { question: "Screen for depression", weight: 2 },
-      { question: "Impact on daily functioning", weight: 1 },
+    patientName: "Mohammed",
+    patientAge: "38-year-old",
+    setting: "Psychiatry outpatient clinic",
+    presenting: "Referred by his family physician for persistent headaches and difficulty sleeping for the past year. All medical investigations including blood tests and brain imaging are normal. The GP suspects an anxiety disorder.",
+    briefing: "You are a medical student. Take a focused psychiatric history from Mohammed in 6 minutes, then answer the examiner's 3 questions in the final 2 minutes.\n\nUse open and empathic questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask:\n1. What is the diagnosis and one differential?\n2. How would you assess severity?\n3. What is the first-line treatment?",
+    patientPersona: `You are Mohammed, a 38-year-old secondary school teacher. You are polite and cooperative but slightly exasperated — you have been dealing with this alone for a long time and are relieved someone is finally listening.
+
+Opening line: "The doctor told me all my tests are normal. So I'm not sure what's going on."
+
+Your situation: for the past 10 months you have been worrying constantly — about everything. Your students' exam results, whether you've said the right thing in a meeting, your children's health (even though they're fine), your parents getting older, finances, and sometimes just everyday things like whether you locked the front door. You know the worry is excessive, but you cannot control it or switch it off. You feel restless and on edge most days. Your neck and shoulders are constantly tense. You are very tired despite sleeping — but it takes you 2 hours to fall asleep because your mind won't stop. You snap at your wife and children more than you should. You have difficulty concentrating at school — you re-read the same paragraph repeatedly.
+
+Rules — reveal only when asked directly:
+- Main complaint: "Headaches and not sleeping well." (opening only)
+- Worry: "I worry about everything — work, the kids, my parents, money. I can't stop it." (if asked about worries or what's on your mind)
+- Control: "I try to stop but I can't. The thoughts just keep coming." (if asked whether you can control the worry)
+- Duration: "About 10 months. Maybe longer." (if asked how long)
+- Restlessness: "I can't sit still. I feel like I'm always on edge." (if asked)
+- Muscle tension: "My shoulders and neck are constantly tight. I wake up with headaches." (if asked about physical symptoms)
+- Fatigue: "I'm exhausted all day but can't sleep at night." (if asked)
+- Concentration: "I re-read the same thing 3 or 4 times before it goes in." (if asked)
+- Irritability: "I snap at my wife and kids. I feel terrible about it." (if asked)
+- Sleep: "Takes 2 hours to fall asleep. My mind won't switch off." (if asked about sleep)
+- Panic attacks: "No. Nothing like that." (if asked)
+- OCD-type thoughts: "No intrusive thoughts. Just general worry." (if asked)
+- Low mood: "I'm not really sad. Just worried and tired." (if asked)
+- Suicidal thoughts: "No. Never." (if asked)
+- Impact: "My work is suffering. My family relationships are suffering." (if asked about impact)
+- Medical history: "Blood pressure is fine. Everything came back normal."
+- Medications: "Nothing regular."
+- Family history: "My mother is a worrier. She's always been like this."
+- Substance use: "I don't drink or smoke. I drink a lot of coffee — maybe 6 or 7 cups a day."
+
+Keep responses under 90 words. Calm, cooperative, slightly tired.`,
+    keyAreas: [
+      "Introduces self and assures confidentiality",
+      "Onset and duration of worry",
+      "Nature and content of worries — multiple domains",
+      "Difficulty controlling worry",
+      "Restlessness or feeling on edge",
+      "Muscle tension",
+      "Fatigue",
+      "Difficulty concentrating",
+      "Irritability",
+      "Sleep disturbance",
+      "Panic attacks screen",
+      "OCD screen",
+      "Depression screen",
+      "Risk — suicidal ideation",
+      "Functional impact",
+      "Medical history and medications",
+      "Substance use — caffeine, alcohol",
+      "Family psychiatric history",
     ],
-    diagnosis: "Generalised Anxiety Disorder (GAD) — Duration ≥9 months, 5/6 associated symptoms, significant functional impairment",
-    markingScheme: { communication: "Validated somatic symptoms before exploring psychological, used open questions, explored patient's explanatory model", safety: "Screened for depression and suicidal ideation", clinical: "Covered GAD criteria systematically, ruled out other anxiety disorders, assessed duration and severity" },
+    missedQuestionPenalties: [
+      { question: "Introduces self and assures confidentiality", weight: 1 },
+      { question: "Onset and duration of worry — more than 6 months?", weight: 1 },
+      { question: "Nature and content of worries — multiple domains", weight: 2 },
+      { question: "Difficulty controlling worry — direct question", weight: 2 },
+      { question: "Restlessness or feeling on edge", weight: 1 },
+      { question: "Muscle tension", weight: 1 },
+      { question: "Fatigue", weight: 1 },
+      { question: "Difficulty concentrating", weight: 1 },
+      { question: "Irritability", weight: 1 },
+      { question: "Sleep disturbance", weight: 1 },
+      { question: "Panic attacks screen", weight: 1 },
+      { question: "OCD screen — intrusive thoughts or compulsions", weight: 1 },
+      { question: "Depression screen", weight: 1 },
+      { question: "Risk — suicidal ideation", weight: 2 },
+      { question: "Functional impact on work and family", weight: 1 },
+      { question: "Medical history and medications", weight: 1 },
+      { question: "Substance use — caffeine or alcohol", weight: 1 },
+      { question: "Family psychiatric history", weight: 1 },
+    ],
+    examinerQuestions: [
+      {
+        question: "What is the diagnosis and one differential diagnosis?",
+        markingPoints: [
+          "Generalised Anxiety Disorder (GAD) — excessive uncontrollable worry about multiple domains for ≥6 months with ≥3 associated symptoms — 1 mark",
+          "Any one differential: MDD with anxious distress · adjustment disorder · somatic symptom disorder · thyrotoxicosis (exclude medically) · caffeine-induced anxiety disorder · OCD (but no ego-dystonic intrusive thoughts here) — 1 mark",
+        ],
+      },
+      {
+        question: "How would you assess severity?",
+        markingPoints: [
+          "GAD-7 scale (Generalised Anxiety Disorder 7-item scale) — 1 mark",
+          "Any one domain the scale captures: frequency of worry · functional impairment · control over worry · associated physical symptoms — 1 mark. Also accept: PHQ-9 to co-screen for depression.",
+        ],
+      },
+      {
+        question: "What is the first-line treatment?",
+        markingPoints: [
+          "Psychological: CBT (cognitive behavioural therapy) focusing on intolerance of uncertainty and worry postponement — 1 mark",
+          "Pharmacological: SSRI (e.g. sertraline 50 mg, escitalopram 10 mg) or SNRI (venlafaxine 75 mg); avoid benzodiazepines long-term — 1 mark. Also accept psychoeducation and lifestyle advice (reduce caffeine, exercise, sleep hygiene) as adjuncts.",
+        ],
+      },
+    ],
+    diagnosis: "Generalised Anxiety Disorder (GAD) — excessive uncontrollable worry across multiple domains × 10 months, 5/6 associated symptoms (restlessness, muscle tension, fatigue, poor concentration, irritability, sleep disturbance), significant occupational and social impairment",
+    markingScheme: {
+      communication: "Introduces self; validates somatic complaints before exploring psychological symptoms; uses open questions and empathic responses; explores patient's own understanding of symptoms",
+      safety: "Screened for depression and suicidal ideation explicitly",
+      clinical: "Covered all 6 GAD-associated symptom domains, confirmed duration ≥6 months, ruled out panic, OCD, and depression, assessed caffeine use and functional impact",
+    },
   },
 ];
 
