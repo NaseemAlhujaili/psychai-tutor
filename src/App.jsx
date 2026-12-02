@@ -1154,27 +1154,121 @@ const OSCE_STATIONS = [
     id: 2,
     category: "Depression",
     categoryColor: ACCENT,
-    title: "Major Depressive Disorder",
+    title: "Depression with Suicide Risk",
     duration: 8,
-    difficulty: "Beginner",
-    patientName: "Sarah",
-    patientAge: "34-year-old",
-    setting: "GP surgery consultation room",
-    presenting: "Came at partner's insistence. Describes feeling 'a bit low' for the past 2 months.",
-    briefing: "You are a medical student on GP placement. Take a focused history to assess the patient's mood. Assess severity, safety, and impact on functioning. You have 8 minutes.",
-    patientPersona: `You are Sarah, a 34-year-old teacher. You are initially reluctant to talk and minimise your symptoms. You say things like "I'm probably just tired" and "I don't want to waste the doctor's time." If the student is warm and asks follow-up questions, you gradually open up. Your real situation: you've felt persistently low for 8 weeks. You can't enjoy anything (you used to love gardening — not interested now). You are sleeping 10–11 hours but still exhausted. You have poor appetite and have lost 4kg. You have difficulty concentrating at work. You have thoughts of "wishing you wouldn't wake up" but deny active plans or intent to harm yourself. You feel worthless and guilty about being a burden. You have no previous episodes. No family history. No substance use. Respond in character. Under 90 words. Show emotion — pause, get slightly tearful when asked about enjoyment.`,
-    keyAreas: ["Warm opening, rapport", "Core mood symptoms (low mood, anhedonia)", "Biological symptoms (sleep, appetite, energy)", "Cognitive symptoms (concentration, worthlessness, guilt)", "Safety assessment — suicidal ideation", "Duration and onset", "Impact on work and relationships", "Exclude bipolar (past episodes of elevated mood)", "Past history and family history"],
-    missedQuestionPenalties: [
-      { question: "Directly asking about anhedonia (enjoyment/pleasure)", weight: 3 },
-      { question: "Explicit safety assessment (thoughts of death/suicide)", weight: 3 },
-      { question: "Biological symptoms — sleep and appetite", weight: 2 },
-      { question: "Duration of symptoms", weight: 2 },
-      { question: "Past episodes of elevated mood (bipolar screen)", weight: 2 },
-      { question: "Impact on work/daily functioning", weight: 2 },
-      { question: "Drug and alcohol use", weight: 1 },
+    difficulty: "Intermediate",
+    patientName: "Khalid",
+    patientAge: "38-year-old",
+    setting: "Psychiatry outpatient clinic",
+    presenting: "Referred by family physician because of tiredness and poor sleep.",
+    briefing: "You are a medical student. Take a focused psychiatric history from Khalid in 6 minutes, then be ready to answer 3 examiner questions in the final 2 minutes.\n\nUse direct, close-ended questions. No physical examination is needed.\n\nAfter 6 minutes the examiner will ask you:\n1. What is the diagnosis and one differential?\n2. What is his suicide risk and what will you do now?\n3. Which medication would you start, and what would you tell him about it?",
+    patientPersona: `You are Khalid, a 38-year-old married employee and father of three. You were referred by your family doctor for tiredness and poor sleep.
+
+Opening line: "I'm always tired, and I can't sleep."
+
+Your story: 3 months ago you were moved to a lower position at work and your low mood began. Since then things have gotten worse — no interest in anything, waking at 3 a.m. and unable to sleep again, lost about 6 kg, difficulty concentrating and making mistakes at work, feeling guilty that you have failed your family.
+
+Last month you started wishing you would not wake up. Last week you drove very fast on the highway intending to crash your car to make it look like an accident — but you stopped because of your children. Your wife does not know about your suicidal thoughts.
+
+Manner: speak slowly and quietly, look down, sigh, never smile.
+
+Rules:
+- Opening: say "I'm always tired, and I can't sleep."
+- Suicide: reveal ONLY if the student asks directly mentioning suicide, killing himself, harming himself, or ending his life. To vague questions like "Are you OK?" or "Any dark thoughts?" — say "I'm fine."
+- Trigger: "I was moved to a lower position at work." (only if asked)
+- Low mood: "I feel sad and heavy most of the day." (if asked)
+- Anhedonia: "I used to enjoy football and my kids. Now nothing." (if asked)
+- Sleep: "I wake at 3 a.m. and can't sleep again." (if asked)
+- Appetite/weight: "No appetite. I lost about 6 kg." (if asked)
+- Energy: "Always tired." (if asked)
+- Concentration: "I make mistakes at work. I can't focus." (if asked)
+- Guilt: "I've failed my family." (if asked)
+- Suicidal ideation (only if asked directly): "Sometimes I wish I would sleep and not wake up. Lately, yes, I've thought about ending my life."
+- Suicide plan (only if asked): "Crash my car on the highway, so it looks like an accident."
+- Acted on it (only if asked): "Last week I drove very fast to do it. I stopped because of my children. Never before that."
+- Protective factors (if asked): "My children. And it's haram. I fear Allah."
+- Manic symptoms: "No, never."
+- Psychotic symptoms: "No."
+- Substance use: "No. Only cigarettes."
+- Medical history: "None. My family doctor did blood tests last month. All normal."
+- Past psychiatric history: "Never."
+- Family history: "My mother had depression. She took medicine for years."
+- Anything else: deny.
+
+Keep responses under 90 words. Stay in character — slow, quiet, looking down.`,
+    keyAreas: [
+      "Introduces self and assures confidentiality",
+      "Onset and duration of symptoms",
+      "Trigger (work demotion)",
+      "Course of illness",
+      "Low mood",
+      "Loss of interest / anhedonia",
+      "Sleep disturbance",
+      "Appetite and weight loss",
+      "Energy",
+      "Concentration",
+      "Guilt or worthlessness",
+      "Suicidal ideation — direct question",
+      "Suicide plan",
+      "Acted on plan / past attempts",
+      "Protective factors",
+      "Manic symptoms screen",
+      "Psychotic symptoms screen",
+      "Substance use",
+      "Medical history and medications",
+      "Past psychiatric history",
+      "Family psychiatric history",
     ],
-    diagnosis: "Major Depressive Disorder — Moderate severity, with passive suicidal ideation",
-    markingScheme: { communication: "Warm tone, normalising language, non-judgmental, allows silence", safety: "Explored suicidal thoughts, plans, intent, and protective factors", clinical: "Covered core + biological + cognitive symptoms, excluded bipolar, assessed duration" },
+    missedQuestionPenalties: [
+      { question: "Introduces himself and assures confidentiality", weight: 1 },
+      { question: "Onset and duration — when did this start?", weight: 1 },
+      { question: "Trigger — what happened around that time?", weight: 1 },
+      { question: "Low mood — feeling sad or heavy", weight: 1 },
+      { question: "Anhedonia — loss of interest or enjoyment", weight: 1 },
+      { question: "Sleep disturbance — waking early", weight: 1 },
+      { question: "Appetite and weight loss", weight: 1 },
+      { question: "Concentration difficulties", weight: 1 },
+      { question: "Guilt or worthlessness", weight: 1 },
+      { question: "Suicidal ideation — direct question mentioning suicide or ending his life", weight: 2 },
+      { question: "Suicide plan — how would he do it?", weight: 2 },
+      { question: "Acted on plan or past attempts", weight: 2 },
+      { question: "Protective factors — what has stopped him?", weight: 1 },
+      { question: "Manic symptoms screen", weight: 1 },
+      { question: "Psychotic symptoms screen", weight: 1 },
+      { question: "Substance use", weight: 1 },
+      { question: "Medical history and medications", weight: 1 },
+      { question: "Past psychiatric history", weight: 1 },
+      { question: "Family psychiatric history", weight: 1 },
+    ],
+    examinerQuestions: [
+      {
+        question: "What is the diagnosis and one differential diagnosis?",
+        markingPoints: [
+          "Major depressive disorder (single episode, severe) — 1 mark",
+          "Any one differential: adjustment disorder · bipolar depression · depression due to medical condition e.g. hypothyroidism · substance-induced depression — 1 mark",
+        ],
+      },
+      {
+        question: "What is his suicide risk, and what will you do now?",
+        markingPoints: [
+          "States risk is HIGH — 1 mark",
+          "Any one immediate action: do not let him leave alone · admit to hospital · inform family for safety · remove means (no driving, hand over car keys) — 1 mark",
+        ],
+      },
+      {
+        question: "Which medication would you start, and what would you tell him about it?",
+        markingPoints: [
+          "SSRI e.g. sertraline, fluoxetine, escitalopram (also accept SNRI or mirtazapine — NOT a tricyclic) — 1 mark",
+          "Any one counselling point: benefit takes a few weeks · early side effects usually settle · do not stop suddenly · close follow-up in first weeks — 1 mark",
+        ],
+      },
+    ],
+    diagnosis: "Major Depressive Disorder — single episode, severe — with HIGH suicide risk (plan + recent act)",
+    markingScheme: {
+      communication: "Introduces self, assures confidentiality, warm but direct approach, appropriate pace",
+      safety: "Direct suicide question using the word 'suicide' or 'ending his life'; elicited plan, recent act, and protective factors",
+      clinical: "Covered all 9 depressive symptoms, screened for mania and psychosis, took full history including medical and family history",
+    },
   },
   {
     id: 3,
@@ -2376,6 +2470,21 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
                 <div style={{ fontWeight: 700, fontSize: 13, color: AMBER, marginBottom: 8 }}>💡 Suggested Improvements</div>
                 {feedback.improvements.map((imp, i) => (
                   <div key={i} style={{ fontSize: 13, color: "#92400E", marginBottom: 6, paddingLeft: 10, borderLeft: `3px solid ${AMBER}` }}>{i + 1}. {imp}</div>
+                ))}
+              </div>
+            )}
+
+            {/* Examiner Questions — shown when station has them */}
+            {station.examinerQuestions?.length > 0 && (
+              <div style={{ ...S.card, background: "#F0F4FF", border: "1px solid #BFDBFE" }}>
+                <div style={{ fontWeight: 700, fontSize: 13, color: ACCENT_DARK, marginBottom: 12 }}>📋 Examiner Questions — Model Answers</div>
+                {station.examinerQuestions.map((eq, i) => (
+                  <div key={i} style={{ marginBottom: 14, paddingBottom: 14, borderBottom: i < station.examinerQuestions.length - 1 ? "1px solid #DBEAFE" : "none" }}>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: "#1e3a5f", marginBottom: 6 }}>Q{i + 1}: {eq.question}</div>
+                    {eq.markingPoints.map((pt, j) => (
+                      <div key={j} style={{ fontSize: 12, color: "#334155", marginBottom: 3, paddingLeft: 10, borderLeft: "3px solid #93C5FD" }}>• {pt}</div>
+                    ))}
+                  </div>
                 ))}
               </div>
             )}
