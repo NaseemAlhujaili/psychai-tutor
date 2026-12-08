@@ -180,7 +180,9 @@ function buildOsceScorePrompt(m) {
     .join("\n");
 
   // Build a clearly labelled transcript — patient lines are marked as context-only
-  const transcript = String(m.transcript ?? "").slice(0, 6000);
+  // 15 000-char limit: a 15-turn Arabic conversation averages ~250 chars/turn → ~3 750 chars;
+  // even a 30-turn session rarely exceeds 10 000 chars in practice.
+  const transcript = String(m.transcript ?? "").slice(0, 15000);
 
   // Strictness level label for the prompt
   const level = isTrainee ? "PSYCHIATRY TRAINEE / BOARD EXAMINATION" : "MEDICAL STUDENT";
@@ -459,7 +461,7 @@ function getLimitKey(feature) {
 
 function getMaxTokens(feature) {
   if (feature === "osce_msg")               return 200;
-  if (feature === "osce_score")             return 600;  // {covered,evidence} objects for all items
+  if (feature === "osce_score")             return 1600; // JSON array: 11-13 items × ~100 chars each; 600 was too low and caused truncation
   if (feature === "osce_completed_station") return 1000;
   if (feature === "osce_start_station")     return 1;    // never called — but safe default
   if (feature === "ddx_refine")             return 600;

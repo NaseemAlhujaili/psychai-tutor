@@ -1977,7 +1977,31 @@ function getSuggestedQuestion(itemText) {
   return null;
 }
 
+// Returns true if the string contains Arabic script characters
+function containsArabic(str) {
+  return /[؀-ۿ]/.test(str);
+}
+
+// Returns true if the string is entirely ASCII (Latin letters, digits, punctuation)
+function isAsciiOnly(str) {
+  return /^[\x00-\x7F]*$/.test(str);
+}
+
 // Central evidence verifier — used by BOTH student and trainee modes
+//
+// Cross-language policy (Arabic OSCE consultations):
+//   The AI evaluator reads Arabic CANDIDATE messages and returns evidence quotes in English
+//   (e.g. it correctly identifies كيف نومك؟ but returns "How is your sleep?" as evidence).
+//   An exact substring match against the Arabic source will always fail in that case, so
+//   instead of treating it as a hallucination we trust the AI when:
+//     - The evidence string is ASCII-only (English paraphrase), AND
+//     - At least one candidate message contains Arabic script
+//   In that cross-language situation we accept the AI's claim and return the message index
+//   of the first candidate message that contains Arabic script (the best proxy we have).
+//   This avoids mass false-negatives that crushed Arabic-language OSCE scores.
+//
+//   Note: we do NOT relax verification for English consultations — exact matching still
+//   applies whenever both the evidence and the candidate messages share the same script.
 function verifyEvidence(rawEvidence, candidateMessages) {
   if (!rawEvidence || rawEvidence === "not asked" || rawEvidence === "n/a") {
     return { verified: false, msgIdx: null };
@@ -1986,11 +2010,26 @@ function verifyEvidence(rawEvidence, candidateMessages) {
   // Require at least 4 chars to prevent single-word false matches
   if (evidenceLower.length < 4) return { verified: false, msgIdx: null };
 
+  // --- Attempt 1: exact substring match (works for English ↔ English) ---
   for (let j = 0; j < candidateMessages.length; j++) {
     if (candidateMessages[j].content.toLowerCase().includes(evidenceLower)) {
       return { verified: true, msgIdx: candidateMessages[j].idx };
     }
   }
+
+  // --- Attempt 2: cross-language trust (English evidence, Arabic source messages) ---
+  // If the AI returned an English paraphrase of an Arabic question, substring match will
+  // always fail. Trust the AI's claim rather than penalise the student for speaking Arabic.
+  if (isAsciiOnly(rawEvidence)) {
+    for (let j = 0; j < candidateMessages.length; j++) {
+      if (containsArabic(candidateMessages[j].content)) {
+        // The session is Arabic — trust the AI's reading of the transcript.
+        // Return the first Arabic candidate message as the best available anchor.
+        return { verified: true, msgIdx: candidateMessages[j].idx };
+      }
+    }
+  }
+
   return { verified: false, msgIdx: null };
 }
 
@@ -2004,12 +2043,15 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
       .filter(function(m) { return m.role === "user"; });
 
     // Build labelled transcript matching the API prompt labels ("CANDIDATE:" / "PATIENT:")
+    // 15 000-char limit gives full coverage for even long Arabic OSCE sessions (30+ turns).
+    // The old 6 000-char limit was silently truncating consultations mid-way and causing
+    // false-negative scoring for questions asked in the second half of the conversation.
     const transcript = messages
       .map(function(m, idx) {
         return (m.role === "user" ? "CANDIDATE [msg " + idx + "]" : "PATIENT [msg " + idx + "]") + ": " + m.content;
       })
       .join("\n")
-      .slice(0, 6000);
+      .slice(0, 15000);
 
     const expectedChecklist = isTrainee
       ? (TRAINEE_CHECKLISTS[station.category] ?? station.missedQuestionPenalties)
