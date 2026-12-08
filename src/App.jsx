@@ -2045,9 +2045,148 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
       .join("\n")
       .slice(0, 15000);
 
-    const expectedChecklist = isTrainee
+    const rawChecklist = isTrainee
       ? (TRAINEE_CHECKLISTS[station.category] ?? station.missedQuestionPenalties)
       : station.missedQuestionPenalties;
+
+    // Enrich checklist items with hints and components before sending to the evaluator.
+    // Hints contain bilingual (Arabic/English, including colloquial Saudi) phrasing so the
+    // evaluator can recognise semantically equivalent questions without keyword matching.
+    // Components define sub-requirements for compound items (e.g. introduction + confidentiality)
+    // so the evaluator can report what was and wasn't covered even when the item is binary.
+    const expectedChecklist = rawChecklist.map(function(item) {
+      // Already enriched (trainee checklist items have hints inline) — pass through.
+      if (item.hint) return item;
+
+      // Student-mode items are bare {question, weight} — enrich based on question text.
+      const q = String(item.question ?? "").toLowerCase();
+
+      // ── Introduction / confidentiality ──────────────────────────────────────────
+      if (q.includes("introduc") && (q.includes("confidential") || q.includes("assures"))) {
+        return Object.assign({}, item, {
+          hint: "Self-introduction: 'أنا الدكتور/ة...' | 'معاك د...' | 'My name is Dr...'. " +
+                "Confidentiality: 'ما تقوله يبقى بيننا' | 'كل شيء سري' | 'Everything you share is confidential'. " +
+                "Introduction alone without confidentiality partially satisfies this item.",
+          components: ["Introduces self by name or title", "Assures confidentiality"],
+        });
+      }
+
+      // ── Appetite / weight ────────────────────────────────────────────────────────
+      if (q.includes("appetite") || q.includes("weight")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'كيف شهيتك؟' | 'هل تأكل زين؟' | 'تغير وزنك؟' | 'هل فقدت شهيتك؟'. " +
+                "English: 'How is your appetite?' | 'Have you noticed any change in your weight?' | 'Are you eating normally?'. " +
+                "Any explicit question about food intake, appetite, or weight change satisfies this item.",
+        });
+      }
+
+      // ── Sleep ────────────────────────────────────────────────────────────────────
+      if (q.includes("sleep") || q.includes("نوم")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'كيف نومك؟' | 'تنام زين؟' | 'كم ساعة تنام؟' | 'هل عندك مشاكل في النوم؟'. " +
+                "English: 'How is your sleep?' | 'Are you sleeping well?' | 'How many hours do you sleep?'.",
+        });
+      }
+
+      // ── Mood ─────────────────────────────────────────────────────────────────────
+      if (q.toLowerCase() === "mood" || q.includes("low mood") || q.includes("feeling sad")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'كيف مزاجك؟' | 'كيف تحس بحالك؟' | 'هل تحس بالحزن؟'. " +
+                "English: 'How has your mood been?' | 'Have you been feeling down or sad?'.",
+        });
+      }
+
+      // ── Risk — self-harm / suicide ───────────────────────────────────────────────
+      if (q.includes("self-harm") || q.includes("suicide") || (q.includes("risk") && !q.includes("others"))) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل راودتك أفكار لإيذاء نفسك؟' | 'هل فكرت في إنهاء حياتك؟' | 'هل تفكر بالانتحار؟'. " +
+                "English: 'Have you had thoughts of harming yourself?' | 'Have you thought about ending your life?'.",
+        });
+      }
+
+      // ── Risk — harm to others ────────────────────────────────────────────────────
+      if (q.includes("harm to others") || q.includes("others")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل راودتك أفكار لإيذاء الآخرين؟' | 'هل فكرت في إيذاء أحد؟'. " +
+                "English: 'Have you had thoughts of harming anyone else?' | 'Any thoughts of hurting others?'.",
+        });
+      }
+
+      // ── Substance use ────────────────────────────────────────────────────────────
+      if (q.includes("substance") || q.includes("drug") || q.includes("alcohol") || q.includes("cannabis")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل تستخدم الكحول أو المخدرات؟' | 'هل تدخن الحشيش؟' | 'هل تتعاطى أي مواد؟'. " +
+                "English: 'Do you use alcohol or any drugs?' | 'Have you used cannabis or any substances?'.",
+        });
+      }
+
+      // ── Hallucinations ───────────────────────────────────────────────────────────
+      if (q.includes("hallucination") || q.includes("voices") || q.includes("sounds")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل تسمع أصواتاً لا يسمعها غيرك؟' | 'هل ترى أشياء لا يراها الآخرون؟'. " +
+                "English: 'Do you hear voices or sounds that others cannot hear?' | 'Have you heard anything unusual?'.",
+        });
+      }
+
+      // ── Delusions / suspicious beliefs ──────────────────────────────────────────
+      if (q.includes("delusion") || q.includes("suspicious") || q.includes("belief")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل تشعر أن أحداً يراقبك أو يلاحقك؟' | 'هل لديك أفكار غير عادية يصعب شرحها؟'. " +
+                "English: 'Do you feel like anyone is watching or following you?' | 'Have you had any unusual beliefs or experiences?'.",
+        });
+      }
+
+      // ── Insight ──────────────────────────────────────────────────────────────────
+      if (q.includes("insight") || q.includes("unwell") || q.includes("illness")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل تعتقد أن هناك مشكلة صحية؟' | 'هل تعتقد أنك تحتاج علاجاً؟'. " +
+                "English: 'Do you think there is something wrong?' | 'Do you feel you need any help?'.",
+        });
+      }
+
+      // ── Functional impairment ────────────────────────────────────────────────────
+      if (q.includes("function") || q.includes("university") || q.includes("work") || q.includes("study") || q.includes("daily")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'كيف أثّر هذا على حياتك اليومية؟' | 'هل واصلت الدراسة أو العمل؟' | 'هل تقدر تهتم بنفسك؟'. " +
+                "English: 'How has this affected your work or studies?' | 'Are you managing day-to-day?'.",
+        });
+      }
+
+      // ── Past psychiatric history ──────────────────────────────────────────────────
+      if (q.includes("past psychiatric") || q.includes("previous episode") || (q.includes("history") && q.includes("psychiatric"))) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل مررت بشيء مشابه من قبل؟' | 'هل سبق أن رأيت طبيباً نفسياً؟' | 'هل تلقيت علاجاً نفسياً سابقاً؟'. " +
+                "English: 'Have you experienced anything like this before?' | 'Have you ever seen a psychiatrist or received mental health treatment?'.",
+        });
+      }
+
+      // ── Medical / medication history ──────────────────────────────────────────────
+      if (q.includes("medical") || q.includes("medication")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل عندك أي أمراض جسدية؟' | 'هل تأخذ أي أدوية؟'. " +
+                "English: 'Do you have any medical conditions?' | 'Are you on any medications?'.",
+        });
+      }
+
+      // ── Family history ────────────────────────────────────────────────────────────
+      if (q.includes("family")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'هل في أحد من العيلة عنده مشاكل نفسية؟' | 'هل أحد من أهلك شافوا طبيب نفسي؟'. " +
+                "English: 'Does anyone in your family have a history of mental illness?' | 'Any family history of psychiatric problems?'.",
+        });
+      }
+
+      // ── Onset / duration ──────────────────────────────────────────────────────────
+      if (q.includes("onset") || q.includes("duration") || q.includes("when did")) {
+        return Object.assign({}, item, {
+          hint: "Arabic: 'متى بدأت هذه المشكلة؟' | 'منذ متى وأنت تعاني من هذا؟' | 'قديش صار لك كذا؟'. " +
+                "English: 'When did this start?' | 'How long have you been experiencing this?'.",
+        });
+      }
+
+      // No specific enrichment available — return item unchanged
+      return item;
+    });
 
     const scoringMeta = {
       stationTitle:  station.title,
@@ -2112,9 +2251,22 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
       const suggestedQuestion = getSuggestedQuestion(p.question);
 
       // UNIVERSAL: both student and trainee modes now use {covered, evidence} format
+      let coveredComponents  = null;   // non-null only for compound items
+      let missingComponents  = null;
+      let partialInfo        = null;   // human-readable partial coverage description
+
       if (item && typeof item === "object" && "covered" in item) {
         found = item.covered === true;
         const rawEvidence = typeof item.evidence === "string" ? item.evidence.trim() : "";
+
+        // Capture compound item component breakdown (always, regardless of covered status)
+        if (p.components && Array.isArray(p.components)) {
+          coveredComponents = Array.isArray(item.coveredComponents)  ? item.coveredComponents  : (found ? p.components : []);
+          missingComponents = Array.isArray(item.missingComponents)  ? item.missingComponents  : (found ? [] : p.components);
+          if (missingComponents.length > 0 && coveredComponents.length > 0) {
+            partialInfo = "Demonstrated: " + coveredComponents.join(", ") + ". Missing: " + missingComponents.join(", ") + ".";
+          }
+        }
 
         if (found && rawEvidence && rawEvidence !== "not asked") {
           const check = verifyEvidence(rawEvidence, candidateMessages);
@@ -2131,7 +2283,7 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
             console.warn("[osce_score] hallucinated item " + i + " (" + p.question.slice(0, 40) + "): '" + rawEvidence + "'");
           }
         } else if (!found) {
-          evidence = "not asked";
+          evidence = rawEvidence || "not asked";
         }
       } else if (typeof item === "boolean") {
         // Legacy boolean (student mode fallback)
@@ -2140,7 +2292,7 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
       }
 
       if (found) covered += p.weight;
-      return { ...p, covered: found, evidence, evidenceVerified, evidenceMsgIdx, evidenceHallucinated, suggestedQuestion };
+      return { ...p, covered: found, evidence, evidenceVerified, evidenceMsgIdx, evidenceHallucinated, suggestedQuestion, coveredComponents, missingComponents, partialInfo };
     });
 
     if (hallucinations > 0) {
@@ -3031,7 +3183,13 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
                         ⚠️ Evidence not found in transcript — overridden to missed
                       </div>
                     )}
-                    {!r.covered && !r.evidenceHallucinated && (
+                    {/* Partial component breakdown — both modes, compound items only */}
+                    {!r.covered && r.partialInfo && (
+                      <div style={{ marginLeft: 30, fontSize: 11, color: "#92400E", background: "#FFFBEB", borderRadius: 5, padding: "3px 8px", marginTop: 1 }}>
+                        ⚠️ Partially covered — {r.partialInfo}
+                      </div>
+                    )}
+                    {!r.covered && !r.evidenceHallucinated && !r.partialInfo && (
                       <div style={{ marginLeft: 30, fontSize: 11, color: "#9CA3AF", marginTop: 1 }}>
                         Not explicitly assessed
                         {r.suggestedQuestion && (
@@ -3039,6 +3197,12 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
                             💡 Suggested: "{r.suggestedQuestion}"
                           </span>
                         )}
+                      </div>
+                    )}
+                    {/* Covered compound item — show what was demonstrated */}
+                    {r.covered && r.coveredComponents && r.coveredComponents.length > 0 && (
+                      <div style={{ marginLeft: 30, fontSize: 11, color: "#065F46", background: "#ECFDF5", borderRadius: 5, padding: "2px 8px", marginTop: 1 }}>
+                        ✓ {r.coveredComponents.join(" · ")}
                       </div>
                     )}
                   </div>

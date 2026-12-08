@@ -175,8 +175,17 @@ function getSuggestedQuestion(itemText) {
 function buildOsceScorePrompt(m) {
   const isTrainee = m.trainingLevel === "trainee";
 
+  // Build checklist with hints and components included.
+  // The hint contains bilingual (Arabic/English) clinical-equivalent phrasing for each item,
+  // allowing the evaluator to recognise colloquial Saudi Arabic without hardcoding keywords.
+  // Components (for compound items) define sub-requirements for partial transparency.
   const checklistLines = (Array.isArray(m.checklist) ? m.checklist : [])
-    .map((item, i) => `${i + 1}. ${String(item.question ?? "")} (weight: ${String(item.weight ?? 1)})`)
+    .map((item, i) => {
+      let line = `${i + 1}. ${String(item.question ?? "")} (weight: ${String(item.weight ?? 1)})`;
+      if (item.hint)       line += `\n   GUIDANCE: ${String(item.hint)}`;
+      if (item.components) line += `\n   COMPONENTS: ${JSON.stringify(item.components)}`;
+      return line;
+    })
     .join("\n");
 
   // Build a clearly labelled transcript — patient lines are marked as context-only
@@ -301,12 +310,21 @@ function buildOsceScorePrompt(m) {
     "",
     "OUTPUT FORMAT:",
     "Return a JSON array — one object per checklist item, in the same order as the checklist.",
-    'Each object: {"covered": true/false, "evidence": "exact verbatim candidate quote or \'not asked\'"}',
+    "Standard item (no COMPONENTS field):",
+    '  {"covered": true/false, "evidence": "exact verbatim candidate quote or \'not asked\'"}',
+    "",
+    "Compound item (has COMPONENTS field in the checklist):",
+    '  {"covered": true/false, "evidence": "verbatim quote or \'not asked\'", "coveredComponents": ["component A"], "missingComponents": ["component B"]}',
+    "  - covered: true if ALL components were demonstrated; false if any component is missing",
+    "  - Even when covered=false, list what WAS demonstrated in coveredComponents",
+    "  - List what was NOT demonstrated in missingComponents",
     "",
     "RULES:",
     "- covered: true ONLY when you can copy an exact CANDIDATE utterance as evidence",
     "- evidence: verbatim candidate words in their ORIGINAL LANGUAGE (Arabic stays Arabic, English stays English)",
     "- NEVER translate evidence — quote it exactly as typed by the candidate",
+    "- Use the item's GUIDANCE to understand which Arabic or English phrases satisfy each domain",
+    "- Colloquial Saudi Arabic is valid — 'كيف شهيتك؟' satisfies 'appetite'; 'معاك د' or 'أنا الدكتور' satisfies 'introduces self'",
     "- If uncertain: covered = false",
     "- Array length MUST equal the number of checklist items (" + (Array.isArray(m.checklist) ? m.checklist.length : "?") + " items)",
     "- No markdown. No explanation. Just the JSON array.",
