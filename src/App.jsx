@@ -2358,6 +2358,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
           text,
           category: station?.category ?? "default",
           lang:     currentLang,
+          gender:   patientProfile?.gender ?? "male",   // selects Saud (male) or Lina (female) for Arabic
         }),
       });
 

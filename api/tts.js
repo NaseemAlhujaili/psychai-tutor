@@ -57,10 +57,10 @@ const TIMEOUT_MS         = 20_000;
 //   Anxiety    → "Laura"     (FGY2WhTYpPnrIDTdsKH5) female, clear, slightly anxious
 //   default    → "Brian"     (nPczCjzI2devNBz1zQrb) male, neutral, professional
 //
-// Arabic voice — Saudi accent, professional library:
-//   "Saud"     (3nav5pHC1EYvWOd5LmnA) male, deep, formal Saudi delivery
-//   This is ElevenLabs' verified Arabic/Saudi voice in the professional library.
-//   Unifonic reference ID: 3nav5pHC1EYvWOd5LmnA (verified)
+// Arabic voices — gender-aware, both added to Dr. Alhujaili's ElevenLabs library Dec 2026:
+//   "Saud"     (i0C58EFvZkI35QNzYnVv) male,   deep formal Saudi delivery
+//   "Lina"     (XgwA88S7GusfDYlhZ3jt) female, natural Saudi female voice
+//   Auto-selected based on patient.gender (from STATION_AGE_RANGES in App.jsx).
 //
 // To browse all voices available on your account:
 //   GET https://api.elevenlabs.io/v1/voices
@@ -89,12 +89,15 @@ const ENGLISH_VOICE_SETTINGS = {
   default:    { stability: 0.65, similarity_boost: 0.75, style: 0.00, use_speaker_boost: true },
 };
 
-// Arabic: Saudi accent — "Saud" from ElevenLabs professional voice library
-// ID 3nav5pHC1EYvWOd5LmnA verified via Unifonic/ElevenLabs cross-reference Dec 2026.
-// Available on all plans including Starter.
-// If you get a 404, browse https://elevenlabs.io/voice-library for a Saudi Arabic voice
-// and replace this ID. Add the voice to your account first from the Voice Library page.
-const ARABIC_VOICE_ID       = "3nav5pHC1EYvWOd5LmnA";  // Saud — Saudi male, deep, formal
+// Arabic voices — gender-aware, both added to account library by Dr. Alhujaili Dec 2026
+//   Male:   Saud  (i0C58EFvZkI35QNzYnVv) — deep, formal Saudi male delivery
+//   Female: Lina  (XgwA88S7GusfDYlhZ3jt) — natural Saudi female voice
+// Selection is automatic based on the patient's gender (passed as body.gender).
+// Both must be added to your ElevenLabs Voice Library for the API to access them.
+const ARABIC_VOICES = {
+  male:   "i0C58EFvZkI35QNzYnVv",  // Saud — Saudi male, deep, formal
+  female: "XgwA88S7GusfDYlhZ3jt",  // Lina — Saudi female, natural
+};
 const ARABIC_VOICE_SETTINGS = { stability: 0.70, similarity_boost: 0.80, style: 0.10, use_speaker_boost: true };
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -217,6 +220,7 @@ export default async function handler(req, res) {
   const text     = typeof body.text     === "string" ? body.text.trim() : "";
   const category = typeof body.category === "string" ? body.category    : "default";
   const lang     = typeof body.lang     === "string" ? body.lang        : "en";
+  const gender   = typeof body.gender   === "string" ? body.gender      : "male";
   const isArabic = lang === "ar";
 
   if (!text) {
@@ -252,7 +256,11 @@ export default async function handler(req, res) {
   }
 
   // 5. Select voice and settings
-  const voiceId       = isArabic ? ARABIC_VOICE_ID       : (ENGLISH_VOICE_MAP[category]      ?? ENGLISH_VOICE_MAP.default);
+  //    Arabic: gender-aware — Saud (male) or Lina (female) based on patient profile
+  //    English: station-aware — Bill/Charlie/Sarah/Laura/Brian based on OSCE category
+  const voiceId       = isArabic
+    ? (ARABIC_VOICES[gender] ?? ARABIC_VOICES.male)
+    : (ENGLISH_VOICE_MAP[category] ?? ENGLISH_VOICE_MAP.default);
   const voiceSettings = isArabic ? ARABIC_VOICE_SETTINGS : (ENGLISH_VOICE_SETTINGS[category] ?? ENGLISH_VOICE_SETTINGS.default);
   const spokenText    = shortenForSpeech(text, MAX_TTS_CHARS, isArabic);
 
@@ -260,6 +268,7 @@ export default async function handler(req, res) {
     "[tts] model=" + TTS_MODEL +
     " | voiceId=" + voiceId +
     " | lang=" + lang +
+    " | gender=" + gender +
     " | category=" + category +
     " | chars=" + spokenText.length + "/" + text.length +
     " | user_tts_today=" + usageResult.used +
