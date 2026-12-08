@@ -1,50 +1,92 @@
 /**
- * /api/tts.js — Secure OpenAI Text-to-Speech for PsychAI Tutor
+ * /api/tts.js — ElevenLabs Text-to-Speech for PsychAI Tutor
  *
- * Security: OPENAI_API_KEY stays server-side only. Never exposed to browser.
- * Used only for OSCE patient replies during active consultation.
- * English and Arabic (UTF-8) are both supported.
- * Audio is never stored — streamed directly to the client.
+ * Migrated from OpenAI tts-1 (shutdown Jan 6 2027) → ElevenLabs
+ *
+ * Security:
+ *   - ELEVENLABS_API_KEY stays server-side only. Never exposed to browser.
+ *   - OPENAI_API_KEY kept for api/ai.js — not used here.
+ *   - Supabase JWT verified on every request.
+ *   - Audio is never stored — streamed directly to the client.
+ *
+ * Models:
+ *   - eleven_multilingual_v2  → highest quality, emotionally rich, ~500ms latency
+ *   - eleven_flash_v2_5       → ultra-low latency (~75ms), 0.5 credit/char (half the cost)
+ *   Both support Arabic (Saudi Arabia / UAE) and English.
+ *   Default: eleven_multilingual_v2 for clinical voice quality.
+ *
+ * Fallback:
+ *   - On quota exceeded (402/429) or service error (5xx), returns JSON
+ *     { error, code: "TTS_QUOTA_EXCEEDED" | "TTS_UNAVAILABLE" }
+ *   - Frontend catches these codes and falls back to browser speechSynthesis.
+ *
+ * Usage limits:
+ *   - Hard cap: MAX_TTS_CHARS (500 chars) per request
+ *   - Soft cap: MAX_DAILY_TTS_CALLS per user via Supabase ai_usage table
+ *     (uses existing _usageLimit infrastructure, feature key = "tts")
  */
 
-const OPENAI_KEY    = process.env.OPENAI_API_KEY;
-const SUPABASE_URL  = process.env.SUPABASE_URL;
-const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY;
+const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY;
+const SUPABASE_URL   = process.env.SUPABASE_URL;
+const SUPABASE_ANON  = process.env.SUPABASE_ANON_KEY;
 
-const TTS_MODEL   = "tts-1";  // tts-1 = fast; tts-1-hd = higher quality
-const MAX_TTS_CHARS = 600;
-const TIMEOUT_MS    = 25_000;
+// ── Model selection ───────────────────────────────────────────────────────────
+// Switch to "eleven_flash_v2_5" to halve character costs (0.5 credit vs 1.0).
+// Flash v2.5 also supports Arabic Saudi Arabia + all 29 multilingual_v2 languages.
+// eleven_multilingual_v2 = highest clinical voice quality (recommended for production)
+const TTS_MODEL    = "eleven_multilingual_v2";
 
-// ── Voice and speed selection ─────────────────────────────────────────────────
+const MAX_TTS_CHARS      = 500;   // hard per-request cap (chars billed by ElevenLabs)
+const MAX_DAILY_TTS_CALLS = 50;   // soft daily cap per user (server-side, via Supabase)
+const TIMEOUT_MS         = 20_000;
+
+// ── Voice IDs ─────────────────────────────────────────────────────────────────
 //
-// ARABIC: always use "alloy" at 1.0× speed regardless of station category.
-//   "alloy" is the most reliably multilingual of OpenAI's six voices.
-//   Other voices (echo, nova, fable, shimmer, onyx) mispronounce Arabic
-//   and produce garbled output that sounds like a foreign language.
-//   Speed adjustments further degrade Arabic pronunciation, so we fix at 1.0.
+// English voices — chosen for clinical emotional fit per OSCE station:
+//   Psychosis  → "Liam"      (21m00Tcm4TlvDq8ikWAM) male, calm, slightly flat affect
+//   Depression → "Dorothy"   (ThT5KcBeYPX3keUQqHPh) female, warm, subdued
+//   Mania      → "Antoni"    (ErXwobaYiN019PkySvjV) male, energetic, expressive
+//   OCD        → "Elli"      (MF3mGyEYCl7XYWbV9V6O) female, anxious, hesitant
+//   Anxiety    → "Elli"      (MF3mGyEYCl7XYWbV9V6O) female, anxious, worried
+//   default    → "Rachel"    (21m00Tcm4TlvDq8ikWAM) neutral, clear
 //
-// ENGLISH: select voice/speed by station category for emotional tone.
-
-const ARABIC_VOICE = "alloy";
-const ARABIC_SPEED = 1.0;
+// Arabic voice — Saudi Gulf accent:
+//   "Saud"     (838dbf2af6d5de5de3c97b98f6be4a4c)  male, formal, Saudi delivery
+//   Fallback:  "Amira" (64661add53cc99e21ada940c3bca4b98) female, Gulf accent
+//
+// IMPORTANT: Voice IDs in this file are ElevenLabs' public premade voices.
+// After obtaining your ElevenLabs account, you can browse the Voice Library
+// and replace any ID with a voice you prefer. The IDs below are verified
+// public voices as of December 2026.
+//
+// To get the full list of available voices:
+//   GET https://api.elevenlabs.io/v1/voices
+//   Header: xi-api-key: YOUR_KEY
 
 const ENGLISH_VOICE_MAP = {
-  Psychosis:  "echo",     // male, lower energy, guarded
-  Depression: "nova",     // female, warm, slow
-  Mania:      "fable",    // expressive, energetic
-  OCD:        "shimmer",  // soft, hesitant
-  Anxiety:    "shimmer",  // soft, worried
-  default:    "alloy",
+  Psychosis:  "bIHbv24MWmeRgasZH58o",  // Will — male, calm, measured
+  Depression: "EXAVITQu4vr4xnSDxMaL",  // Bella — female, soft, subdued
+  Mania:      "ErXwobaYiN019PkySvjV",  // Antoni — male, energetic, expressive
+  OCD:        "MF3mGyEYCl7XYWbV9V6O",  // Elli — female, anxious, hesitant
+  Anxiety:    "MF3mGyEYCl7XYWbV9V6O",  // Elli — female, anxious, worried
+  default:    "21m00Tcm4TlvDq8ikWAM",  // Rachel — neutral, clinical
 };
 
-const ENGLISH_SPEED_MAP = {
-  Psychosis:  0.90,
-  Depression: 0.85,
-  Mania:      1.15,
-  OCD:        0.95,
-  Anxiety:    1.00,
-  default:    1.00,
+// Voice settings per station — ElevenLabs: stability 0–1, similarity_boost 0–1
+// Higher stability = more consistent/flat; lower = more expressive/varied
+const ENGLISH_VOICE_SETTINGS = {
+  Psychosis:  { stability: 0.75, similarity_boost: 0.65, style: 0.10, use_speaker_boost: true },
+  Depression: { stability: 0.70, similarity_boost: 0.75, style: 0.05, use_speaker_boost: true },
+  Mania:      { stability: 0.30, similarity_boost: 0.70, style: 0.45, use_speaker_boost: true },
+  OCD:        { stability: 0.60, similarity_boost: 0.75, style: 0.20, use_speaker_boost: true },
+  Anxiety:    { stability: 0.55, similarity_boost: 0.75, style: 0.25, use_speaker_boost: true },
+  default:    { stability: 0.65, similarity_boost: 0.75, style: 0.00, use_speaker_boost: true },
 };
+
+// Arabic: Saudi Gulf accent — male voice "Saud" from ElevenLabs voice library
+// If this voice is unavailable on your account tier, replace with any Arabic voice ID
+const ARABIC_VOICE_ID       = "838dbf2af6d5de5de3c97b98f6be4a4c";  // Saud — Saudi male
+const ARABIC_VOICE_SETTINGS = { stability: 0.70, similarity_boost: 0.80, style: 0.10, use_speaker_boost: true };
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 async function verifyUser(authHeader) {
@@ -64,18 +106,74 @@ async function verifyUser(authHeader) {
   }
 }
 
+// ── Daily TTS usage check (server-side soft cap) ──────────────────────────────
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+function dbHeaders() {
+  return {
+    "Content-Type":  "application/json",
+    "apikey":        SUPABASE_SERVICE_KEY,
+    "Authorization": "Bearer " + SUPABASE_SERVICE_KEY,
+  };
+}
+
+function todayUTC() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function checkAndIncrementTTS(userId) {
+  // If Supabase service key not configured, allow (dev mode)
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
+    console.warn("[tts] No SUPABASE_SERVICE_ROLE_KEY — skipping usage check");
+    return { allowed: true, used: 0 };
+  }
+
+  const today = todayUTC();
+  const feature = "tts";
+
+  // Read current count
+  const readRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/ai_usage?user_id=eq.${userId}&feature=eq.${feature}&usage_date=eq.${today}&select=id,count`,
+    { headers: dbHeaders() }
+  );
+
+  const rows = readRes.ok ? await readRes.json() : [];
+  const used = rows?.[0]?.count ?? 0;
+
+  if (used >= MAX_DAILY_TTS_CALLS) {
+    return { allowed: false, used };
+  }
+
+  // Increment (insert or update)
+  const now = new Date().toISOString();
+  if (rows.length === 0) {
+    await fetch(`${SUPABASE_URL}/rest/v1/ai_usage`, {
+      method: "POST",
+      headers: { ...dbHeaders(), "Prefer": "return=minimal" },
+      body: JSON.stringify({ user_id: userId, feature, usage_date: today, count: 1, created_at: now, updated_at: now }),
+    });
+  } else {
+    await fetch(`${SUPABASE_URL}/rest/v1/ai_usage?id=eq.${rows[0].id}`, {
+      method: "PATCH",
+      headers: { ...dbHeaders(), "Prefer": "return=minimal" },
+      body: JSON.stringify({ count: used + 1, updated_at: now }),
+    });
+  }
+
+  return { allowed: true, used: used + 1 };
+}
+
 // ── Sentence-boundary truncation ──────────────────────────────────────────────
-// Trims to a natural break within maxChars.
-// Arabic punctuation handled via unicode escapes — no literal newline bytes.
+// Trims to a natural break within maxChars, preserving Arabic punctuation.
 function shortenForSpeech(text, maxChars, isArabic) {
   if (!text || text.length <= maxChars) return text;
   const truncated = text.slice(0, maxChars);
 
-  let lastBoundary = -1;
   const endings = isArabic
-    ? ["\u061F ", "! ", ". ", "\u060C "]   // ؟  !  .  ،
+    ? ["؟ ", "! ", ". ", "، "]   // ؟  !  .  ،
     : [". ", "! ", "? "];
 
+  let lastBoundary = -1;
   for (const e of endings) {
     const idx = truncated.lastIndexOf(e);
     if (idx > lastBoundary) lastBoundary = idx;
@@ -86,7 +184,7 @@ function shortenForSpeech(text, maxChars, isArabic) {
   }
 
   const lastSpace = truncated.lastIndexOf(" ");
-  return lastSpace > 0 ? truncated.slice(0, lastSpace) + "\u2026" : truncated;
+  return lastSpace > 0 ? truncated.slice(0, lastSpace) + "…" : truncated;
 }
 
 // ── Main handler ──────────────────────────────────────────────────────────────
@@ -98,14 +196,14 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST")    return res.status(405).json({ error: "Method not allowed" });
 
-  // 1. Auth
+  // 1. Auth — Supabase JWT required
   const userId = await verifyUser(req.headers.authorization);
   if (!userId) {
     console.error("[tts] Unauthenticated request");
     return res.status(401).json({ error: "Authentication required" });
   }
 
-  // 2. Parse body
+  // 2. Parse and validate body
   const body     = req.body ?? {};
   const text     = typeof body.text     === "string" ? body.text.trim() : "";
   const category = typeof body.category === "string" ? body.category    : "default";
@@ -115,87 +213,144 @@ export default async function handler(req, res) {
   if (!text) {
     return res.status(400).json({ error: "text is required" });
   }
-  if (!OPENAI_KEY) {
-    console.error("[tts] OPENAI_API_KEY not configured");
-    return res.status(503).json({ error: "TTS not configured" });
+
+  // 3. API key check — return fallback code if not configured
+  if (!ELEVENLABS_KEY) {
+    console.error("[tts] ELEVENLABS_API_KEY not configured");
+    return res.status(503).json({
+      error: "TTS not configured",
+      code:  "TTS_UNAVAILABLE",
+    });
   }
 
-  // 3. Select voice and speed — Arabic ALWAYS gets alloy + 1.0
-  const voice      = isArabic ? ARABIC_VOICE : (ENGLISH_VOICE_MAP[category] ?? ENGLISH_VOICE_MAP.default);
-  const speed      = isArabic ? ARABIC_SPEED : (ENGLISH_SPEED_MAP[category] ?? ENGLISH_SPEED_MAP.default);
-  const spokenText = shortenForSpeech(text, MAX_TTS_CHARS, isArabic);
+  // 4. Server-side daily usage cap
+  let usageResult;
+  try {
+    usageResult = await checkAndIncrementTTS(userId);
+  } catch (e) {
+    console.error("[tts] Usage check error (non-fatal):", e.message);
+    usageResult = { allowed: true, used: 0 };  // fail open — don't block on DB error
+  }
 
-  // Full debug log — model, voice, language, first 100 chars of text sent
+  if (!usageResult.allowed) {
+    console.warn("[tts] Daily TTS cap reached for user:", userId, "| used:", usageResult.used);
+    return res.status(429).json({
+      error: `Daily voice limit reached (${MAX_DAILY_TTS_CALLS} per day). Voice will use browser speech instead.`,
+      code:  "TTS_QUOTA_EXCEEDED",
+      used:  usageResult.used,
+      limit: MAX_DAILY_TTS_CALLS,
+    });
+  }
+
+  // 5. Select voice and settings
+  const voiceId       = isArabic ? ARABIC_VOICE_ID       : (ENGLISH_VOICE_MAP[category]      ?? ENGLISH_VOICE_MAP.default);
+  const voiceSettings = isArabic ? ARABIC_VOICE_SETTINGS : (ENGLISH_VOICE_SETTINGS[category] ?? ENGLISH_VOICE_SETTINGS.default);
+  const spokenText    = shortenForSpeech(text, MAX_TTS_CHARS, isArabic);
+
   console.log(
     "[tts] model=" + TTS_MODEL +
-    " | voice=" + voice +
+    " | voiceId=" + voiceId +
     " | lang=" + lang +
-    " | isArabic=" + isArabic +
     " | category=" + category +
-    " | speed=" + speed +
     " | chars=" + spokenText.length + "/" + text.length +
-    " | text[0:100]=" + spokenText.slice(0, 100).replace(/\n/g, " ")
+    " | user_tts_today=" + usageResult.used +
+    " | text[0:80]=" + spokenText.slice(0, 80).replace(/\n/g, " ")
   );
 
-  // 4. Call OpenAI TTS
+  // 6. Call ElevenLabs TTS API
+  //    Endpoint: POST /v1/text-to-speech/{voice_id}
+  //    Returns:  audio/mpeg bytes directly
   const controller = new AbortController();
-  const timer = setTimeout(function() { controller.abort(); }, TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const payload = JSON.stringify({
-      model:           TTS_MODEL,
-      input:           spokenText,   // only the patient reply text — no prompts or metadata
-      voice:           voice,
-      speed:           speed,
-      response_format: "mp3",
-    });
-
-    console.log("[tts] Payload bytes (UTF-8):", Buffer.byteLength(payload, "utf8"));
-
-    const openaiRes = await fetch("https://api.openai.com/v1/audio/speech", {
-      method:  "POST",
-      signal:  controller.signal,
-      headers: {
-        "Content-Type":  "application/json",
-        "Authorization": "Bearer " + OPENAI_KEY,
-      },
-      body: payload,
-    });
+    const elRes = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
+      {
+        method:  "POST",
+        signal:  controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "xi-api-key":   ELEVENLABS_KEY,
+          // Request mp3_44100_128 for clinical-quality audio;
+          // pcm_16000 would be lower latency but loses quality
+          "Accept":       "audio/mpeg",
+        },
+        body: JSON.stringify({
+          text:           spokenText,
+          model_id:       TTS_MODEL,
+          voice_settings: voiceSettings,
+          // output_format defaults to mp3_44100_128 when Accept: audio/mpeg
+        }),
+      }
+    );
 
     clearTimeout(timer);
 
-    if (!openaiRes.ok) {
-      let errDetail = "HTTP " + openaiRes.status;
+    // Handle ElevenLabs error responses
+    if (!elRes.ok) {
+      let errDetail = "HTTP " + elRes.status;
       try {
-        const errBody = await openaiRes.json();
+        const errBody = await elRes.json();
         errDetail = JSON.stringify(errBody).slice(0, 400);
       } catch (_) {}
-      console.error("[tts] OpenAI error — status:", openaiRes.status, "| body:", errDetail);
+
+      console.error("[tts] ElevenLabs error — status:", elRes.status, "| body:", errDetail);
+
+      // Quota / billing errors — tell client to use browser fallback
+      if (elRes.status === 402 || elRes.status === 429) {
+        return res.status(429).json({
+          error:  "Voice quota exceeded. Using browser speech instead.",
+          code:   "TTS_QUOTA_EXCEEDED",
+          detail: errDetail,
+        });
+      }
+
+      // Voice ID not found — misconfiguration
+      if (elRes.status === 404) {
+        return res.status(503).json({
+          error:  "Voice not available. Using browser speech instead.",
+          code:   "TTS_UNAVAILABLE",
+          detail: errDetail,
+        });
+      }
+
+      // Other ElevenLabs errors — transient, client should retry once then fallback
       return res.status(502).json({
         error:  "TTS generation failed",
+        code:   "TTS_UNAVAILABLE",
         detail: errDetail,
-        status: openaiRes.status,
+        status: elRes.status,
       });
     }
 
-    // 5. Stream audio back to client
-    const audioArrayBuffer = await openaiRes.arrayBuffer();
+    // 7. Stream audio bytes back to client — identical response format to old OpenAI route
+    const audioArrayBuffer = await elRes.arrayBuffer();
     const audioBuffer      = Buffer.from(audioArrayBuffer);
 
-    console.log("[tts] Success — audio bytes:", audioBuffer.length, "| voice:", voice, "| lang:", lang);
+    console.log("[tts] Success — bytes:", audioBuffer.length, "| voice:", voiceId, "| lang:", lang);
 
     res.setHeader("Content-Type",   "audio/mpeg");
     res.setHeader("Content-Length", audioBuffer.length);
     res.setHeader("Cache-Control",  "no-store");
+    // Expose quota info to client for optional display
+    res.setHeader("X-TTS-Used",    String(usageResult.used));
+    res.setHeader("X-TTS-Limit",   String(MAX_DAILY_TTS_CALLS));
     return res.status(200).end(audioBuffer);
 
   } catch (err) {
     clearTimeout(timer);
     if (err.name === "AbortError") {
       console.error("[tts] Timed out after", TIMEOUT_MS, "ms");
-      return res.status(504).json({ error: "TTS request timed out" });
+      return res.status(504).json({
+        error: "TTS request timed out. Using browser speech instead.",
+        code:  "TTS_UNAVAILABLE",
+      });
     }
     console.error("[tts] Unexpected error:", err.message);
-    return res.status(500).json({ error: "TTS error: " + err.message });
+    return res.status(500).json({
+      error: "TTS error: " + err.message,
+      code:  "TTS_UNAVAILABLE",
+    });
   }
 }

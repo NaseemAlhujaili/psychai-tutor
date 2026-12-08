@@ -7,7 +7,12 @@ import { checkUsage, incrementUsage, DAILY_LIMITS } from "./_usageLimit.js";
 const OPENAI_KEY    = process.env.OPENAI_API_KEY;
 const SUPABASE_URL  = process.env.SUPABASE_URL;
 const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY;
-const MODEL         = "gpt-4o-mini";
+
+// ── Model ─────────────────────────────────────────────────────────────────────
+// Migrated from gpt-4o-mini (shutdown Jan 14 2027) → gpt-6-luna
+// gpt-6-luna: $0.10/1M input, $0.50/1M output — cheaper than gpt-4o-mini
+// Context: 1,050,000 tokens | Structured outputs: ✓ | Function calling: ✓
+const MODEL         = "gpt-6-luna";
 const TIMEOUT_MS    = 30_000;
 
 async function verifyUser(authHeader) {
@@ -35,7 +40,10 @@ async function callOpenAI(systemPrompt, messages, maxTokens = 1200, temperature 
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST", signal: controller.signal,
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENAI_KEY}` },
-      body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, temperature, messages: [{ role: "system", content: systemPrompt }, ...messages] }),
+      // max_completion_tokens is the correct parameter for gpt-6-luna and newer models
+      // (gpt-4o-mini used max_tokens; both names work during the transition but
+      //  max_completion_tokens is the forward-compatible form)
+      body: JSON.stringify({ model: MODEL, max_completion_tokens: maxTokens, temperature, messages: [{ role: "system", content: systemPrompt }, ...messages] }),
     });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));

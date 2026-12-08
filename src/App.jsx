@@ -2228,20 +2228,28 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
 
   // ── Patient voice (TTS) ─────────────────────────────────────
   // playPatientAudio — auto-play (called once per new patient message)
-  // msgId: unique identifier for the message (use ts timestamp)
+  // msgId:    unique identifier for the message (use ts timestamp)
   // msgIndex: position in messages array (for audioUrls cache key)
   // isReplay: true when triggered by user clicking 🔊 button
+  //
+  // Flow:
+  //   1. Try ElevenLabs via /api/tts (server-side, keyed, quota-controlled)
+  //   2. On TTS_QUOTA_EXCEEDED or TTS_UNAVAILABLE code → browser speechSynthesis fallback
+  //   3. On autoplay block → show "Tap 🔊" hint
   async function playPatientAudio(text, msgId, msgIndex, session, isReplay) {
     if (!patientVoiceOn) return;
 
-    // Always stop anything currently playing
+    // Always stop anything currently playing (ElevenLabs or browser synthesis)
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = "";
       audioRef.current = null;
     }
+    if (window.speechSynthesis?.speaking) {
+      window.speechSynthesis.cancel();
+    }
 
-    // REPLAY path — user clicked 🔊, play cached URL directly
+    // ── REPLAY path — user clicked 🔊, use cached URL or re-synthesise ────────
     if (isReplay) {
       const cached = audioUrls[msgIndex];
       if (cached) {
@@ -2252,7 +2260,8 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       return;
     }
 
-    // AUTO-PLAY path — deduplicate using message id
+    // ── AUTO-PLAY path ────────────────────────────────────────────────────────
+    // Deduplicate: each msgId plays at most once automatically
     if (playedIdsRef.current.has(msgId)) {
       console.log("[tts] Already played msgId=" + msgId + " — skipping auto-play");
       return;
@@ -2268,11 +2277,49 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
     playedIdsRef.current.add(msgId);
     setTtsLoading(true);
     setTtsError("");
-    const isAr = conversationLangRef.current === "ar";
+    const currentLang = conversationLangRef.current;
+    const isAr = currentLang === "ar";
+
+    // ── Helper: browser speechSynthesis fallback ──────────────────────────────
+    // Used when ElevenLabs quota is exceeded, key not configured, or service errors.
+    // Not as high quality but ensures the patient always has a voice.
+    function speakWithBrowser(spokenText) {
+      if (!window.speechSynthesis) {
+        console.warn("[tts] browser speechSynthesis not supported");
+        setTtsError(isAr
+          ? "صوت المريض غير متاح حالياً."
+          : "Patient voice unavailable. Text response shown.");
+        return;
+      }
+
+      window.speechSynthesis.cancel(); // clear any pending utterances
+
+      const utter = new SpeechSynthesisUtterance(spokenText);
+      utter.lang  = isAr ? "ar-SA" : "en-GB";
+      utter.rate  = 0.95;
+      utter.pitch = 1.0;
+
+      // Try to pick a matching voice from the browser's voice list
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 0) {
+        const langTag = isAr ? "ar" : "en";
+        const match = voices.find(v => v.lang.startsWith(langTag));
+        if (match) utter.voice = match;
+      }
+
+      utter.onerror = e => {
+        console.warn("[tts] browser synthesis error:", e.error);
+        setTtsError(isAr
+          ? "صوت المريض غير متاح حالياً."
+          : "Patient voice unavailable. Text response shown.");
+      };
+
+      console.log("[tts] 🔇 ElevenLabs unavailable — using browser speechSynthesis | lang=" + utter.lang);
+      window.speechSynthesis.speak(utter);
+    }
 
     try {
-      const currentLang = conversationLangRef.current;
-      console.log("[tts] Fetching audio | lang=" + currentLang + " | msgId=" + msgId + " | chars=" + text.length);
+      console.log("[tts] Fetching ElevenLabs audio | lang=" + currentLang + " | msgId=" + msgId + " | chars=" + text.length);
 
       const res = await fetch("/api/tts", {
         method:  "POST",
@@ -2282,33 +2329,48 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
         },
         body: JSON.stringify({
           text,
-          category:    station?.category ?? "default",
-          patientName: patientProfile?.firstName ?? "",
-          lang:        currentLang,
+          category: station?.category ?? "default",
+          lang:     currentLang,
         }),
       });
 
+      // ── Handle error responses from /api/tts ──────────────────────────────
       if (!res.ok) {
-        let errMsg = "TTS failed (" + res.status + ")";
+        let errCode = "";
+        let errMsg  = "TTS failed (" + res.status + ")";
         try {
           const errData = await res.json();
-          console.error("[tts] Server error:", res.status, JSON.stringify(errData).slice(0, 200));
-          errMsg = errData.error || errMsg;
-          if (errData.detail) errMsg += " — " + errData.detail.slice(0, 80);
+          errCode = errData.code  ?? "";
+          errMsg  = errData.error ?? errMsg;
+          console.warn("[tts] Server responded:", res.status, errCode, errMsg.slice(0, 120));
         } catch (_) {}
+
+        // Quota exceeded or service unavailable → graceful browser fallback
+        if (errCode === "TTS_QUOTA_EXCEEDED" || errCode === "TTS_UNAVAILABLE" || res.status === 429 || res.status === 503 || res.status === 504) {
+          speakWithBrowser(text);
+          // Don't set ttsError for quota — the fallback handles it silently
+          return;
+        }
+
         throw new Error(errMsg);
       }
 
+      // ── Success: ElevenLabs returned audio ───────────────────────────────
       const contentType = res.headers.get("content-type") || "";
       if (!contentType.includes("audio")) {
         const bodyText = await res.text().catch(() => "");
         console.error("[tts] Wrong content-type:", contentType, bodyText.slice(0, 80));
-        throw new Error("TTS returned non-audio response");
+        speakWithBrowser(text);
+        return;
       }
 
       const blob = await res.blob().catch(e => { throw new Error("Blob read failed: " + e.message); });
-      console.log("[tts] Audio blob | size=" + blob.size + " bytes");
-      if (blob.size < 100) throw new Error("Audio too small — possible error response");
+      console.log("[tts] ElevenLabs audio blob | size=" + blob.size + " bytes");
+      if (blob.size < 100) {
+        console.error("[tts] Audio too small — falling back to browser");
+        speakWithBrowser(text);
+        return;
+      }
 
       const url = URL.createObjectURL(blob);
       setAudioUrls(prev => ({ ...prev, [msgIndex]: url }));
@@ -2324,9 +2386,8 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       console.error("[tts] playPatientAudio error:", err.message);
       // Remove from playedIds so user can retry via 🔊
       playedIdsRef.current.delete(msgId);
-      setTtsError(isAr
-        ? "Arabic voice playback unavailable. Text response shown."
-        : "Voice playback unavailable. Text response shown.");
+      // Last-resort fallback: browser synthesis on any unexpected error
+      speakWithBrowser(text);
     } finally {
       ttsLockRef.current = false;
       setTtsLoading(false);
