@@ -2008,21 +2008,40 @@ function normaliseForMatch(str) {
 // Arabic diacritics (tashkeel) are stripped before matching so that minor differences
 // in vowel marks between the student's typed text and the AI's quoted evidence do not
 // cause spurious verification failures.
+// verifyEvidence accepts either a string (legacy/trainee) or an array of strings
+// (student v2 — the evaluator may return multiple evidence quotes).
+// Returns { verified, msgIdx, verifiedQuotes } where verifiedQuotes is the
+// subset of quotes that were found verbatim in the transcript.
 function verifyEvidence(rawEvidence, candidateMessages) {
-  if (!rawEvidence || rawEvidence === "not asked" || rawEvidence === "n/a") {
-    return { verified: false, msgIdx: null };
-  }
-  const evidenceNorm = normaliseForMatch(rawEvidence);
-  // Require at least 4 chars to prevent single-word false matches
-  if (evidenceNorm.length < 4) return { verified: false, msgIdx: null };
+  // Normalise to array
+  const quotes = Array.isArray(rawEvidence)
+    ? rawEvidence.filter(q => q && typeof q === "string" && q.trim() !== "" && q !== "not asked" && q !== "n/a")
+    : (rawEvidence && rawEvidence !== "not asked" && rawEvidence !== "n/a" ? [rawEvidence] : []);
 
-  for (let j = 0; j < candidateMessages.length; j++) {
-    const msgNorm = normaliseForMatch(candidateMessages[j].content);
-    if (msgNorm.includes(evidenceNorm)) {
-      return { verified: true, msgIdx: candidateMessages[j].idx };
+  if (quotes.length === 0) return { verified: false, msgIdx: null, verifiedQuotes: [] };
+
+  const verifiedQuotes = [];
+  let firstMsgIdx = null;
+
+  for (const rawQ of quotes) {
+    const evidenceNorm = normaliseForMatch(rawQ);
+    if (evidenceNorm.length < 4) continue;  // too short — skip, not a failure
+    for (let j = 0; j < candidateMessages.length; j++) {
+      const msgNorm = normaliseForMatch(candidateMessages[j].content);
+      if (msgNorm.includes(evidenceNorm)) {
+        verifiedQuotes.push(rawQ);
+        if (firstMsgIdx === null) firstMsgIdx = candidateMessages[j].idx;
+        break;
+      }
     }
   }
-  return { verified: false, msgIdx: null };
+
+  // At least one quote must verify to treat the item as evidenced
+  return {
+    verified:       verifiedQuotes.length > 0,
+    msgIdx:         firstMsgIdx,
+    verifiedQuotes,
+  };
 }
 
 async function scoreConversationSemantic(messages, station, session, trainingLevel) {
@@ -2190,6 +2209,7 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
 
     const scoringMeta = {
       stationTitle:  station.title,
+      stationId:     station.id,          // numeric ID (1–5) — deterministic criteria selection
       diagnosis:     station.diagnosis,
       checklist:     expectedChecklist,
       transcript,
@@ -2237,73 +2257,185 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
       return null;
     }
 
-    let covered = 0;
+    // ── Score computation ─────────────────────────────────────────────────────
+    // Trainee mode:  binary {covered, evidence} format — unchanged
+    // Student mode:  three-level {competencyLevel, evidence[]} format (v2)
+    //   Level 2 → full weight; Level 1 → half weight; Level 0 → 0
+    //   Dynamic denominator: sum of all item weights (never hardcoded)
     const total = expectedChecklist.reduce(function(s, p) { return s + p.weight; }, 0);
+    let totalAwarded = 0;
     let hallucinations = 0;
 
     const results = expectedChecklist.map(function(p, i) {
       const item = parsed[i];
-      let found = false;
-      let evidence = null;
+      const suggestedQuestion = getSuggestedQuestion(p.question);
+
+      // ── TRAINEE MODE — binary {covered, evidence} format (unchanged) ─────────
+      if (isTrainee) {
+        let found = false;
+        let evidence = null;
+        let evidenceVerified = false;
+        let evidenceMsgIdx = null;
+        let evidenceHallucinated = false;
+        let coveredComponents = null;
+        let missingComponents = null;
+        let partialInfo = null;
+
+        if (item && typeof item === "object" && "covered" in item) {
+          found = item.covered === true;
+          const rawEvidence = typeof item.evidence === "string" ? item.evidence.trim() : "";
+
+          if (p.components && Array.isArray(p.components)) {
+            coveredComponents = Array.isArray(item.coveredComponents) ? item.coveredComponents : (found ? p.components : []);
+            missingComponents = Array.isArray(item.missingComponents) ? item.missingComponents : (found ? [] : p.components);
+            if (missingComponents.length > 0 && coveredComponents.length > 0) {
+              partialInfo = "Demonstrated: " + coveredComponents.join(", ") + ". Missing: " + missingComponents.join(", ") + ".";
+            }
+          }
+
+          if (found && rawEvidence && rawEvidence !== "not asked") {
+            const check = verifyEvidence(rawEvidence, candidateMessages);
+            if (check.verified) {
+              evidenceVerified = true;
+              evidenceMsgIdx = check.msgIdx;
+              evidence = rawEvidence;
+            } else {
+              evidenceHallucinated = true;
+              found = false;
+              hallucinations++;
+              evidence = "[UNVERIFIED] evaluator claimed: '" + rawEvidence.slice(0, 80) + "'";
+              console.warn("[osce_score] hallucinated item " + i + " (" + p.question.slice(0, 40) + "): '" + rawEvidence + "'");
+            }
+          } else if (!found) {
+            evidence = rawEvidence || "not asked";
+          }
+        } else if (typeof item === "boolean") {
+          found = item;
+          evidence = found ? "credited (no specific evidence provided)" : "not asked";
+        }
+
+        if (found) totalAwarded += p.weight;
+        return { ...p, covered: found, competencyLevel: found ? 2 : 0, awardedScore: found ? p.weight : 0, evidence, evidenceVerified, evidenceMsgIdx, evidenceHallucinated, suggestedQuestion, coveredComponents, missingComponents, partialInfo };
+      }
+
+      // ── STUDENT MODE — three-level {competencyLevel, evidence[]} format (v2) ─
+      // competencyLevel: 0 = Not Performed, 1 = Performed But Not Fully Competent, 2 = Performed Competently
+      // awardedScore:    0 / weight*0.5 / weight
+      let competencyLevel = 0;
+      let awardedScore = 0;
+      let evidence = [];
       let evidenceVerified = false;
       let evidenceMsgIdx = null;
       let evidenceHallucinated = false;
-      const suggestedQuestion = getSuggestedQuestion(p.question);
+      let coveredComponents = null;
+      let missingComponents = null;
+      let partialInfo = null;
+      let educationalFeedback = "";
 
-      // UNIVERSAL: both student and trainee modes now use {covered, evidence} format
-      let coveredComponents  = null;   // non-null only for compound items
-      let missingComponents  = null;
-      let partialInfo        = null;   // human-readable partial coverage description
+      if (item && typeof item === "object" && "competencyLevel" in item) {
+        // Validate competencyLevel: must be 0, 1, or 2
+        const rawLevel = Number(item.competencyLevel);
+        competencyLevel = (rawLevel === 0 || rawLevel === 1 || rawLevel === 2) ? rawLevel : 0;
+        awardedScore = competencyLevel === 2 ? p.weight : competencyLevel === 1 ? p.weight * 0.5 : 0;
 
-      if (item && typeof item === "object" && "covered" in item) {
-        found = item.covered === true;
-        const rawEvidence = typeof item.evidence === "string" ? item.evidence.trim() : "";
+        // evidence: may be array or string — normalise to array
+        const rawEvArr = Array.isArray(item.evidence)
+          ? item.evidence
+          : (typeof item.evidence === "string" && item.evidence.trim() ? [item.evidence.trim()] : []);
 
-        // Capture compound item component breakdown (always, regardless of covered status)
+        educationalFeedback = typeof item.educationalFeedback === "string" ? item.educationalFeedback.trim() : "";
+
+        // Capture component breakdown
         if (p.components && Array.isArray(p.components)) {
-          coveredComponents = Array.isArray(item.coveredComponents)  ? item.coveredComponents  : (found ? p.components : []);
-          missingComponents = Array.isArray(item.missingComponents)  ? item.missingComponents  : (found ? [] : p.components);
+          coveredComponents = Array.isArray(item.coveredComponents) ? item.coveredComponents : (competencyLevel === 2 ? p.components : []);
+          missingComponents = Array.isArray(item.missingComponents) ? item.missingComponents : (competencyLevel === 2 ? [] : p.components);
           if (missingComponents.length > 0 && coveredComponents.length > 0) {
             partialInfo = "Demonstrated: " + coveredComponents.join(", ") + ". Missing: " + missingComponents.join(", ") + ".";
           }
         }
 
+        // Evidence verification — required for levels 1 and 2
+        if (competencyLevel > 0 && rawEvArr.length > 0) {
+          const check = verifyEvidence(rawEvArr, candidateMessages);
+          if (check.verified) {
+            evidenceVerified = true;
+            evidenceMsgIdx = check.msgIdx;
+            evidence = check.verifiedQuotes;
+          } else {
+            // No evidence found in transcript — evaluator hallucinated
+            evidenceHallucinated = true;
+            hallucinations++;
+            const claimed = rawEvArr.map(function(q) { return "'" + q.slice(0, 60) + "'"; }).join(", ");
+            console.warn("[osce_score] hallucinated evidence item " + i + " (" + p.question.slice(0, 40) + "): " + claimed);
+            // Override: unverified level-2 → not performed; unverified level-1 → not performed
+            competencyLevel = 0;
+            awardedScore = 0;
+            evidence = ["[UNVERIFIED] evaluator claimed: " + claimed];
+          }
+        } else if (competencyLevel === 0) {
+          evidence = rawEvArr.length > 0 ? rawEvArr : ["not asked"];
+        }
+
+      } else if (item && typeof item === "object" && "covered" in item) {
+        // Fallback: evaluator returned old binary format for student mode
+        // Map: covered=true → level 2, covered=false → level 0
+        console.warn("[osce_score] Student mode item " + i + " returned old binary format — mapping to competencyLevel");
+        const found = item.covered === true;
+        const rawEvidence = typeof item.evidence === "string" ? item.evidence.trim() : "";
+        competencyLevel = found ? 2 : 0;
+        awardedScore = found ? p.weight : 0;
         if (found && rawEvidence && rawEvidence !== "not asked") {
           const check = verifyEvidence(rawEvidence, candidateMessages);
           if (check.verified) {
             evidenceVerified = true;
-            evidenceMsgIdx   = check.msgIdx;
-            evidence         = rawEvidence;
+            evidenceMsgIdx = check.msgIdx;
+            evidence = check.verifiedQuotes;
           } else {
-            // Evidence not found in any candidate message — hallucination
             evidenceHallucinated = true;
-            found = false;  // Override: unverified evidence = missed
             hallucinations++;
-            evidence = "[UNVERIFIED] evaluator claimed: '" + rawEvidence.slice(0, 80) + "'";
-            console.warn("[osce_score] hallucinated item " + i + " (" + p.question.slice(0, 40) + "): '" + rawEvidence + "'");
+            competencyLevel = 0;
+            awardedScore = 0;
+            evidence = ["[UNVERIFIED] evaluator claimed: '" + rawEvidence.slice(0, 80) + "'"];
           }
         } else if (!found) {
-          evidence = rawEvidence || "not asked";
+          evidence = [rawEvidence || "not asked"];
         }
-      } else if (typeof item === "boolean") {
-        // Legacy boolean (student mode fallback)
-        found = item;
-        evidence = found ? "credited (no specific evidence provided)" : "not asked";
       }
 
-      if (found) covered += p.weight;
-      return { ...p, covered: found, evidence, evidenceVerified, evidenceMsgIdx, evidenceHallucinated, suggestedQuestion, coveredComponents, missingComponents, partialInfo };
+      totalAwarded += awardedScore;
+
+      // `covered` boolean for backward-compatible UI logic (true if level 1 or 2)
+      const covered = competencyLevel > 0;
+      return {
+        ...p,
+        covered,
+        competencyLevel,
+        awardedScore,
+        evidence,
+        evidenceVerified,
+        evidenceMsgIdx,
+        evidenceHallucinated,
+        educationalFeedback,
+        suggestedQuestion,
+        coveredComponents,
+        missingComponents,
+        partialInfo,
+      };
     });
 
     if (hallucinations > 0) {
-      console.warn("[osce_score] " + hallucinations + " hallucinated evidence item(s) overridden to false");
+      console.warn("[osce_score] " + hallucinations + " hallucinated evidence item(s) overridden to level 0");
     }
+
+    // For backward-compatible `score` (percentage), use dynamic denominator
+    const score = Math.round((totalAwarded / total) * 100);
 
     return {
       results,
-      score:    Math.round((covered / total) * 100),
-      covered,
+      score,
+      covered:      totalAwarded,     // total awarded score (not count)
       total,
+      scoringVersion: isTrainee ? "v1" : "v2",
       semantic: true,
       debugMeta: {
         transcriptSent:     transcript,
@@ -2996,13 +3128,34 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
 
       if (examinerResult.remaining !== null) setRemaining(examinerResult.remaining);
 
-      // Use semantic scoring if available, fall back to keyword scoring
-      const finalScoring = semanticScoring ?? keywordScoring;
+      // ── Scoring mode selection ────────────────────────────────────
+      // Student Mode (v2): semantic scoring is REQUIRED — keyword fallback is
+      // NOT permitted for final scoring as it cannot assign competency levels.
+      // If semantic scoring failed, surface a retryable error rather than
+      // silently downgrading to keyword results.
+      // Trainee Mode: keyword fallback is acceptable (binary format unchanged).
+      let finalScoring;
+      if (!isTrainee && !semanticScoring) {
+        // Semantic scorer failed in Student Mode — this is an error state
+        const errorMsg = "Checklist scoring could not be completed. The AI evaluator did not return a valid result. Tap 'Retry Feedback' to try again.";
+        const parsed2 = safeParseJSON(examinerResult.text);
+        setFeedback({
+          ...(parsed2 || {}),
+          scoring: keywordScoring,  // show keyword results as placeholder only
+          scoringError: true,
+          scoringErrorMsg: errorMsg,
+          semanticScoring: false,
+        });
+        setFeedbackRetryable(true);
+        setFbLoading(false);
+        return;
+      }
+      finalScoring = semanticScoring ?? keywordScoring;
+
       const parsed = safeParseJSON(examinerResult.text);
       // Attach debug metadata from the scorer (not from the examiner transcript)
-      const debugMeta = (trainingLevel === "trainee" && semanticScoring?.debugMeta)
-        ? semanticScoring.debugMeta
-        : (trainingLevel === "trainee" ? { transcriptSent: transcript, transcriptChars: transcript.length, messageCount: messages.length } : null);
+      const debugMeta = semanticScoring?.debugMeta
+        ?? (isTrainee ? { transcriptSent: transcript, transcriptChars: transcript.length, messageCount: messages.length } : null);
 
       const feedbackObj = parsed
         ? { ...parsed, scoring: finalScoring, semanticScoring: !!semanticScoring, debugMeta }
@@ -3011,9 +3164,29 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
 
       // ── Persist to osce_attempts ─────────────────────────────────
       // Payload uses only the original schema columns to avoid cache errors.
-      // Columns added by the v2 patch (training_level, patient_language,
-      // global_rating) are included — run supabase_schema_v2_patch.sql first.
+      // scoring_version and competency_detail are stored inside feedback JSONB
+      // — no schema change required.
       if (user && parsed) {
+        // Build competency_detail for student v2 (per-item levels for future analytics)
+        const competencyDetail = (!isTrainee && finalScoring?.results)
+          ? finalScoring.results.map(function(r) {
+              return {
+                question:        r.question,
+                weight:          r.weight,
+                competencyLevel: r.competencyLevel ?? (r.covered ? 2 : 0),
+                awardedScore:    r.awardedScore    ?? (r.covered ? r.weight : 0),
+                educationalFeedback: r.educationalFeedback ?? null,
+              };
+            })
+          : null;
+
+        // feedback JSONB includes scoring_version and competency_detail (no schema change)
+        const feedbackWithMeta = {
+          ...parsed,
+          scoring_version:   isTrainee ? "v1" : "v2",
+          ...(competencyDetail ? { competency_detail: competencyDetail } : {}),
+        };
+
         const attemptPayload = {
           user_id:             user.id,
           station_id:          String(station.id ?? station.title),
@@ -3026,11 +3199,12 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           transcript:          messages.map(function(m) {
             return { role: m.role, content: m.content };
           }),
-          feedback:            parsed,
+          feedback:            feedbackWithMeta,
           attempted_at:        new Date().toISOString(),
         };
         console.log("OSCE ATTEMPT INSERT START | station:", station.title, "| user:", user.id,
-          "| pass:", attemptPayload.overall_pass, "| checklist:", attemptPayload.checklist_score);
+          "| pass:", attemptPayload.overall_pass, "| checklist:", attemptPayload.checklist_score,
+          "| scoring_version:", feedbackWithMeta.scoring_version);
         supabase.from("osce_attempts")
           .insert(attemptPayload)
           .then(function(result) {
@@ -3157,56 +3331,130 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
                     ✦ AI-scored
                   </span>
                 )}
+                {trainingLevel !== "trainee" && feedback.semanticScoring && (
+                  <span style={{ marginLeft:6, fontSize:10, fontWeight:700, background:"#FFF7ED", color:"#B45309", borderRadius:99, padding:"2px 8px", letterSpacing:.3 }}>
+                    v2 competency
+                  </span>
+                )}
               </div>
+              {/* Scoring error — semantic scorer failed in student mode */}
+              {feedback.scoringError && (
+                <div style={{ background: "#FFF7ED", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", marginBottom: 12, fontSize: 13, color: "#92400E" }}>
+                  ⚠️ {feedback.scoringErrorMsg || "Checklist scoring failed — displayed scores are estimates only."}
+                </div>
+              )}
               <ProgressBar value={feedback.scoring.score} max={100} color={feedback.scoring.score >= 70 ? TEAL : feedback.scoring.score >= 50 ? AMBER : "#DC2626"} height={10} />
-              <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: trainingLevel === "trainee" ? 10 : 7 }}>
-                {feedback.scoring.results.map((r, i) => (
-                  <div key={i} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }}>
-                      <span style={{ width: 20, height: 20, borderRadius: "50%", background: r.covered ? TEAL_LIGHT : "#FEF2F2", color: r.covered ? TEAL : "#DC2626", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
-                        {r.covered ? "✓" : "✗"}
+
+              {/* Legend — student v2 mode */}
+              {trainingLevel !== "trainee" && feedback.semanticScoring && (
+                <div style={{ display:"flex", gap:10, marginTop:8, marginBottom:4, flexWrap:"wrap" }}>
+                  {[
+                    { color: TEAL,     bg: TEAL_LIGHT, label: "✓ Competent (full marks)" },
+                    { color: "#B45309", bg: "#FFFBEB",  label: "◑ Partial (half marks)" },
+                    { color: "#DC2626", bg: "#FEF2F2",  label: "✗ Not performed" },
+                  ].map(function(leg) {
+                    return (
+                      <span key={leg.label} style={{ fontSize:10, fontWeight:700, background:leg.bg, color:leg.color, borderRadius:99, padding:"2px 8px" }}>
+                        {leg.label}
                       </span>
-                      <span style={{ color: r.covered ? "#334155" : "#94a3b8", flex: 1 }}>{r.question}</span>
-                      <span style={{ fontSize: 11, color: "#94a3b8", background: "#F1F5F9", borderRadius: 20, padding: "2px 8px" }}>{r.weight}pt</span>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: trainingLevel === "trainee" ? 10 : 7 }}>
+                {feedback.scoring.results.map((r, i) => {
+                  // ── Determine competency level and visual treatment ──
+                  // For student v2: use competencyLevel (0/1/2)
+                  // For trainee or v1 fallback: map covered boolean to level 0/2
+                  const level = (typeof r.competencyLevel === "number")
+                    ? r.competencyLevel
+                    : (r.covered ? 2 : 0);
+
+                  const dotBg    = level === 2 ? TEAL_LIGHT : level === 1 ? "#FFFBEB"  : "#FEF2F2";
+                  const dotColor = level === 2 ? TEAL       : level === 1 ? "#B45309"  : "#DC2626";
+                  const dotIcon  = level === 2 ? "✓"        : level === 1 ? "◑"        : "✗";
+                  const textColor = level > 0 ? "#334155" : "#94a3b8";
+
+                  // Awarded score label (student v2 only)
+                  const isV2Student = trainingLevel !== "trainee" && feedback.semanticScoring;
+                  const scoreLabel = isV2Student
+                    ? (r.awardedScore ?? (level === 2 ? r.weight : level === 1 ? r.weight * 0.5 : 0)) + "/" + r.weight
+                    : r.weight + "pt";
+
+                  return (
+                    <div key={i} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13 }}>
+                        <span style={{ width: 20, height: 20, borderRadius: "50%", background: dotBg, color: dotColor, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
+                          {dotIcon}
+                        </span>
+                        <span style={{ color: textColor, flex: 1 }}>{r.question}</span>
+                        <span style={{ fontSize: 11, color: level === 2 ? TEAL : level === 1 ? "#B45309" : "#94a3b8", background: dotBg, borderRadius: 20, padding: "2px 8px", fontWeight: level > 0 ? 700 : 400 }}>
+                          {scoreLabel}
+                        </span>
+                      </div>
+
+                      {/* Educational feedback — student v2, shown for all items */}
+                      {isV2Student && r.educationalFeedback && (
+                        <div style={{ marginLeft: 30, fontSize: 11, color: level === 2 ? "#065F46" : level === 1 ? "#92400E" : "#7F1D1D", background: level === 2 ? "#ECFDF5" : level === 1 ? "#FFFBEB" : "#FEF2F2", borderRadius: 5, padding: "3px 8px", marginTop: 1, lineHeight: 1.5 }}>
+                          {r.educationalFeedback}
+                        </div>
+                      )}
+
+                      {/* Evidence lines — student v2: show verified quotes */}
+                      {isV2Student && level > 0 && r.evidenceVerified && Array.isArray(r.evidence) && r.evidence.length > 0 && (
+                        <div style={{ marginLeft: 30, fontSize: 11, color: "#065F46", background: "#ECFDF5", borderRadius: 5, padding: "2px 8px", fontStyle: "italic", marginTop: 1 }}>
+                          Evidence: {r.evidence.map(function(q, qi) {
+                            return <span key={qi}>"{q}"{qi < r.evidence.length - 1 ? " · " : ""}</span>;
+                          })}
+                          {r.evidenceMsgIdx !== null && r.evidenceMsgIdx !== undefined && (
+                            <span style={{ marginLeft: 6, color: "#6EE7B7", fontStyle: "normal", fontWeight: 600 }}>[msg {r.evidenceMsgIdx}]</span>
+                          )}
+                        </div>
+                      )}
+                      {/* Evidence line — trainees (single string) */}
+                      {trainingLevel === "trainee" && r.covered && r.evidenceVerified && (
+                        <div style={{ marginLeft: 30, fontSize: 11, color: "#065F46", background: "#ECFDF5", borderRadius: 5, padding: "2px 8px", fontStyle: "italic" }}>
+                          Evidence: "{Array.isArray(r.evidence) ? r.evidence[0] : r.evidence}"
+                          {r.evidenceMsgIdx !== null && r.evidenceMsgIdx !== undefined && (
+                            <span style={{ marginLeft: 6, color: "#6EE7B7", fontStyle: "normal", fontWeight: 600 }}>[msg {r.evidenceMsgIdx}]</span>
+                          )}
+                        </div>
+                      )}
+                      {r.evidenceHallucinated && (
+                        <div style={{ marginLeft: 30, fontSize: 11, color: "#C2410C", background: "#FFF7ED", borderRadius: 5, padding: "2px 8px" }}>
+                          ⚠️ Evidence not found in transcript — overridden to not performed
+                        </div>
+                      )}
+
+                      {/* Partial component breakdown — both modes, compound items only */}
+                      {level < 2 && r.partialInfo && (
+                        <div style={{ marginLeft: 30, fontSize: 11, color: "#92400E", background: "#FFFBEB", borderRadius: 5, padding: "3px 8px", marginTop: 1 }}>
+                          ⚠️ Partially covered — {r.partialInfo}
+                        </div>
+                      )}
+
+                      {/* Not performed — no educational feedback yet — suggest a question */}
+                      {level === 0 && !r.evidenceHallucinated && !r.educationalFeedback && (
+                        <div style={{ marginLeft: 30, fontSize: 11, color: "#9CA3AF", marginTop: 1 }}>
+                          Not explicitly assessed
+                          {r.suggestedQuestion && (
+                            <span style={{ display: "block", marginTop: 3, color: "#7C3AED", fontStyle: "italic" }}>
+                              💡 Suggested: "{r.suggestedQuestion}"
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Covered compound item — show what was demonstrated */}
+                      {level === 2 && r.coveredComponents && r.coveredComponents.length > 0 && (
+                        <div style={{ marginLeft: 30, fontSize: 11, color: "#065F46", background: "#ECFDF5", borderRadius: 5, padding: "2px 8px", marginTop: 1 }}>
+                          ✓ {r.coveredComponents.join(" · ")}
+                        </div>
+                      )}
                     </div>
-                    {/* Evidence line — trainees only */}
-                    {trainingLevel === "trainee" && r.covered && r.evidenceVerified && (
-                      <div style={{ marginLeft: 30, fontSize: 11, color: "#065F46", background: "#ECFDF5", borderRadius: 5, padding: "2px 8px", fontStyle: "italic" }}>
-                        Evidence: "{r.evidence}"
-                        {r.evidenceMsgIdx !== null && r.evidenceMsgIdx !== undefined && (
-                          <span style={{ marginLeft: 6, color: "#6EE7B7", fontStyle: "normal", fontWeight: 600 }}>[msg {r.evidenceMsgIdx}]</span>
-                        )}
-                      </div>
-                    )}
-                    {trainingLevel === "trainee" && r.evidenceHallucinated && (
-                      <div style={{ marginLeft: 30, fontSize: 11, color: "#C2410C", background: "#FFF7ED", borderRadius: 5, padding: "2px 8px" }}>
-                        ⚠️ Evidence not found in transcript — overridden to missed
-                      </div>
-                    )}
-                    {/* Partial component breakdown — both modes, compound items only */}
-                    {!r.covered && r.partialInfo && (
-                      <div style={{ marginLeft: 30, fontSize: 11, color: "#92400E", background: "#FFFBEB", borderRadius: 5, padding: "3px 8px", marginTop: 1 }}>
-                        ⚠️ Partially covered — {r.partialInfo}
-                      </div>
-                    )}
-                    {!r.covered && !r.evidenceHallucinated && !r.partialInfo && (
-                      <div style={{ marginLeft: 30, fontSize: 11, color: "#9CA3AF", marginTop: 1 }}>
-                        Not explicitly assessed
-                        {r.suggestedQuestion && (
-                          <span style={{ display: "block", marginTop: 3, color: "#7C3AED", fontStyle: "italic" }}>
-                            💡 Suggested: "{r.suggestedQuestion}"
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {/* Covered compound item — show what was demonstrated */}
-                    {r.covered && r.coveredComponents && r.coveredComponents.length > 0 && (
-                      <div style={{ marginLeft: 30, fontSize: 11, color: "#065F46", background: "#ECFDF5", borderRadius: 5, padding: "2px 8px", marginTop: 1 }}>
-                        ✓ {r.coveredComponents.join(" · ")}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
