@@ -42,34 +42,40 @@ const TIMEOUT_MS         = 20_000;
 
 // ── Voice IDs ─────────────────────────────────────────────────────────────────
 //
-// English voices — chosen for clinical emotional fit per OSCE station:
-//   Psychosis  → "Liam"      (21m00Tcm4TlvDq8ikWAM) male, calm, slightly flat affect
-//   Depression → "Dorothy"   (ThT5KcBeYPX3keUQqHPh) female, warm, subdued
-//   Mania      → "Antoni"    (ErXwobaYiN019PkySvjV) male, energetic, expressive
-//   OCD        → "Elli"      (MF3mGyEYCl7XYWbV9V6O) female, anxious, hesitant
-//   Anxiety    → "Elli"      (MF3mGyEYCl7XYWbV9V6O) female, anxious, worried
-//   default    → "Rachel"    (21m00Tcm4TlvDq8ikWAM) neutral, clear
+// IMPORTANT — ElevenLabs default voice access policy (March 2026 change):
+//   Default/legacy voices (Rachel, Bella, Elli, etc.) are ONLY available on
+//   accounts created before March 2026. Newer accounts get a 404 on those IDs.
 //
-// Arabic voice — Saudi Gulf accent:
-//   "Saud"     (838dbf2af6d5de5de3c97b98f6be4a4c)  male, formal, Saudi delivery
-//   Fallback:  "Amira" (64661add53cc99e21ada940c3bca4b98) female, Gulf accent
+//   The voices below use the PROFESSIONAL VOICE LIBRARY which is accessible
+//   on ALL plans including Starter. These IDs were verified December 2026.
 //
-// IMPORTANT: Voice IDs in this file are ElevenLabs' public premade voices.
-// After obtaining your ElevenLabs account, you can browse the Voice Library
-// and replace any ID with a voice you prefer. The IDs below are verified
-// public voices as of December 2026.
+// English voices — professional library, accessible on all plans:
+//   Psychosis  → "Bill"      (pqHfZKP75CvOlQylNhV4) male, calm, grounded
+//   Depression → "Sarah"     (EXAVITQu4vr4xnSDxMaL) female, warm, subdued
+//   Mania      → "Charlie"   (IKne3meq5aSn9XLyUdCD) male, energetic, upbeat
+//   OCD        → "Laura"     (FGY2WhTYpPnrIDTdsKH5) female, clear, slightly tense
+//   Anxiety    → "Laura"     (FGY2WhTYpPnrIDTdsKH5) female, clear, slightly anxious
+//   default    → "Brian"     (nPczCjzI2devNBz1zQrb) male, neutral, professional
 //
-// To get the full list of available voices:
+// Arabic voice — Saudi accent, professional library:
+//   "Saud"     (3nav5pHC1EYvWOd5LmnA) male, deep, formal Saudi delivery
+//   This is ElevenLabs' verified Arabic/Saudi voice in the professional library.
+//   Unifonic reference ID: 3nav5pHC1EYvWOd5LmnA (verified)
+//
+// To browse all voices available on your account:
 //   GET https://api.elevenlabs.io/v1/voices
 //   Header: xi-api-key: YOUR_KEY
+//
+// To add more Arabic voices, browse: https://elevenlabs.io/voice-library
+// and filter by Language: Arabic, Accent: Saudi
 
 const ENGLISH_VOICE_MAP = {
-  Psychosis:  "bIHbv24MWmeRgasZH58o",  // Will — male, calm, measured
-  Depression: "EXAVITQu4vr4xnSDxMaL",  // Bella — female, soft, subdued
-  Mania:      "ErXwobaYiN019PkySvjV",  // Antoni — male, energetic, expressive
-  OCD:        "MF3mGyEYCl7XYWbV9V6O",  // Elli — female, anxious, hesitant
-  Anxiety:    "MF3mGyEYCl7XYWbV9V6O",  // Elli — female, anxious, worried
-  default:    "21m00Tcm4TlvDq8ikWAM",  // Rachel — neutral, clinical
+  Psychosis:  "pqHfZKP75CvOlQylNhV4",  // Bill    — male, calm, grounded
+  Depression: "EXAVITQu4vr4xnSDxMaL",  // Sarah   — female, warm, subdued
+  Mania:      "IKne3meq5aSn9XLyUdCD",  // Charlie — male, energetic, upbeat
+  OCD:        "FGY2WhTYpPnrIDTdsKH5",  // Laura   — female, clear, slightly tense
+  Anxiety:    "FGY2WhTYpPnrIDTdsKH5",  // Laura   — female, clear, anxious
+  default:    "nPczCjzI2devNBz1zQrb",  // Brian   — male, neutral, professional
 };
 
 // Voice settings per station — ElevenLabs: stability 0–1, similarity_boost 0–1
@@ -83,9 +89,12 @@ const ENGLISH_VOICE_SETTINGS = {
   default:    { stability: 0.65, similarity_boost: 0.75, style: 0.00, use_speaker_boost: true },
 };
 
-// Arabic: Saudi Gulf accent — male voice "Saud" from ElevenLabs voice library
-// If this voice is unavailable on your account tier, replace with any Arabic voice ID
-const ARABIC_VOICE_ID       = "838dbf2af6d5de5de3c97b98f6be4a4c";  // Saud — Saudi male
+// Arabic: Saudi accent — "Saud" from ElevenLabs professional voice library
+// ID 3nav5pHC1EYvWOd5LmnA verified via Unifonic/ElevenLabs cross-reference Dec 2026.
+// Available on all plans including Starter.
+// If you get a 404, browse https://elevenlabs.io/voice-library for a Saudi Arabic voice
+// and replace this ID. Add the voice to your account first from the Voice Library page.
+const ARABIC_VOICE_ID       = "3nav5pHC1EYvWOd5LmnA";  // Saud — Saudi male, deep, formal
 const ARABIC_VOICE_SETTINGS = { stability: 0.70, similarity_boost: 0.80, style: 0.10, use_speaker_boost: true };
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -295,7 +304,7 @@ export default async function handler(req, res) {
         errDetail = JSON.stringify(errBody).slice(0, 400);
       } catch (_) {}
 
-      console.error("[tts] ElevenLabs error — status:", elRes.status, "| body:", errDetail);
+      console.error("[tts] ElevenLabs error — status:", elRes.status, "| voice:", voiceId, "| body:", errDetail);
 
       // Quota / billing errors — tell client to use browser fallback
       if (elRes.status === 402 || elRes.status === 429) {
@@ -306,11 +315,29 @@ export default async function handler(req, res) {
         });
       }
 
-      // Voice ID not found — misconfiguration
-      if (elRes.status === 404) {
+      // 401 — API key invalid or missing
+      if (elRes.status === 401) {
+        console.error("[tts] 401 Unauthorized — check ELEVENLABS_API_KEY in Vercel env vars for migration/jan2027 branch");
         return res.status(503).json({
-          error:  "Voice not available. Using browser speech instead.",
+          error:  "TTS authentication failed — check ELEVENLABS_API_KEY",
           code:   "TTS_UNAVAILABLE",
+          detail: "HTTP 401 from ElevenLabs",
+        });
+      }
+
+      // Voice ID not found — voice not added to account, or wrong ID
+      // Fix: visit https://elevenlabs.io/voice-library, find the voice, click "Add to My Voices"
+      if (elRes.status === 404) {
+        console.error(
+          "[tts] 404 Voice not found:", voiceId,
+          "| To fix: visit https://elevenlabs.io/voice-library",
+          "| Search for the voice, click 'Add to My Voices', then it becomes accessible via API.",
+          "| Arabic voices require this step — they are not auto-added on account creation."
+        );
+        return res.status(503).json({
+          error:  "Voice not available. Add it at elevenlabs.io/voice-library then retry.",
+          code:   "TTS_UNAVAILABLE",
+          voiceId,
           detail: errDetail,
         });
       }

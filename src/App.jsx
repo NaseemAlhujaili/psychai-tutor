@@ -2299,14 +2299,6 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       utter.rate  = 0.95;
       utter.pitch = 1.0;
 
-      // Try to pick a matching voice from the browser's voice list
-      const voices = window.speechSynthesis.getVoices();
-      if (voices.length > 0) {
-        const langTag = isAr ? "ar" : "en";
-        const match = voices.find(v => v.lang.startsWith(langTag));
-        if (match) utter.voice = match;
-      }
-
       utter.onerror = e => {
         console.warn("[tts] browser synthesis error:", e.error);
         setTtsError(isAr
@@ -2314,8 +2306,43 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
           : "Patient voice unavailable. Text response shown.");
       };
 
-      console.log("[tts] 🔇 ElevenLabs unavailable — using browser speechSynthesis | lang=" + utter.lang);
-      window.speechSynthesis.speak(utter);
+      // getVoices() is async on first call — empty list means they haven't loaded yet.
+      // Use voiceschanged event as a one-shot trigger, or speak immediately if loaded.
+      function doSpeak() {
+        const voices = window.speechSynthesis.getVoices();
+        if (voices.length > 0) {
+          const langTag = isAr ? "ar" : "en";
+          // Prefer exact locale match (ar-SA) then language prefix (ar)
+          const match =
+            voices.find(v => v.lang === (isAr ? "ar-SA" : "en-GB")) ||
+            voices.find(v => v.lang.startsWith(langTag));
+          if (match) {
+            utter.voice = match;
+            console.log("[tts] browser voice selected:", match.name, match.lang);
+          } else {
+            console.warn("[tts] no matching browser voice for lang=" + utter.lang + " — using default");
+          }
+        }
+        console.log("[tts] 🔇 ElevenLabs unavailable — using browser speechSynthesis | lang=" + utter.lang);
+        window.speechSynthesis.speak(utter);
+      }
+
+      // getVoices() is async on first call — wait for voices to load if list is empty
+      let spoken = false;
+      function doSpeakOnce() {
+        if (spoken) return;
+        spoken = true;
+        doSpeak();
+      }
+
+      if (window.speechSynthesis.getVoices().length > 0) {
+        doSpeakOnce();
+      } else {
+        // Voices haven't loaded yet — listen for the event (fires once per page session)
+        window.speechSynthesis.addEventListener("voiceschanged", doSpeakOnce, { once: true });
+        // Safety: speak anyway after 800ms if the event never fires (Safari / some mobile browsers)
+        setTimeout(doSpeakOnce, 800);
+      }
     }
 
     try {
