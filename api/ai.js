@@ -9,10 +9,15 @@ const SUPABASE_URL  = process.env.SUPABASE_URL;
 const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY;
 
 // ── Model ─────────────────────────────────────────────────────────────────────
-// Migrated from gpt-4o-mini (shutdown Jan 14 2027) → gpt-6-luna
-// gpt-6-luna: $0.10/1M input, $0.50/1M output — cheaper than gpt-4o-mini
-// Context: 1,050,000 tokens | Structured outputs: ✓ | Function calling: ✓
-const MODEL         = "gpt-6-luna";
+// Temporarily restored to gpt-4o-mini (Dec 2026) to isolate API key/access issues.
+// gpt-6-luna is a valid model (released Sep 22 2026) but the OPENAI_API_KEY in Vercel
+// may not yet have access — older keys sometimes return 401 "insufficient permissions"
+// or 404 "model not found" on newer models. Once the key is verified or regenerated,
+// switch MODEL back to "gpt-6-luna" and change max_completion_tokens → max_tokens below.
+//
+// NOTE: gpt-4o-mini shutdown date is Jan 14 2027. Must migrate before then.
+// Replacement: gpt-6-luna ($0.10/$0.50 per 1M — cheaper, 1.05M context)
+const MODEL         = "gpt-4o-mini";
 const TIMEOUT_MS    = 30_000;
 
 async function verifyUser(authHeader) {
@@ -37,23 +42,34 @@ async function callOpenAI(systemPrompt, messages, maxTokens = 1200, temperature 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
+    // gpt-4o-mini uses max_tokens (legacy param).
+    // When switching back to gpt-6-luna, rename to max_completion_tokens.
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST", signal: controller.signal,
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENAI_KEY}` },
-      // max_completion_tokens is the correct parameter for gpt-6-luna and newer models
-      // (gpt-4o-mini used max_tokens; both names work during the transition but
-      //  max_completion_tokens is the forward-compatible form)
-      body: JSON.stringify({ model: MODEL, max_completion_tokens: maxTokens, temperature, messages: [{ role: "system", content: systemPrompt }, ...messages] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, temperature, messages: [{ role: "system", content: systemPrompt }, ...messages] }),
     });
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      console.error("OpenAI non-OK:", res.status, JSON.stringify(body).slice(0, 300));
+      // Log the FULL error body so it appears verbatim in Vercel runtime logs.
+      // This surfaces the exact OpenAI error code (model_not_found, insufficient_permissions, etc.)
+      let body = {};
+      let rawBody = "(could not read body)";
+      try { body = await res.json(); rawBody = JSON.stringify(body); } catch (_) {}
+      console.error(
+        "[ai] OpenAI error ——",
+        "status:", res.status,
+        "| model:", MODEL,
+        "| error.type:", body?.error?.type ?? "n/a",
+        "| error.code:", body?.error?.code ?? "n/a",
+        "| error.message:", body?.error?.message ?? "n/a",
+        "| full body:", rawBody.slice(0, 500)
+      );
       if (res.status === 429 || res.status === 402) throw new Error("QUOTA_EXCEEDED");
-      throw new Error(`OpenAI ${res.status}: ${body?.error?.message ?? "unknown"}`);
+      throw new Error(`OpenAI ${res.status} (${body?.error?.code ?? body?.error?.type ?? "unknown"}): ${body?.error?.message ?? "no message"}`);
     }
     const data = await res.json();
     const text = data.choices?.[0]?.message?.content ?? "";
-    console.log("OpenAI response length:", text.length, "chars");
+    console.log("[ai] OpenAI OK — model:", MODEL, "| response chars:", text.length);
     return text;
   } finally {
     clearTimeout(timer);
