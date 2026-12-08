@@ -171,9 +171,15 @@ function getSuggestedQuestion(itemText) {
   return null;
 }
 
-// ── osce_score — UNIVERSAL evidence-based scoring (both student and trainee) ──
+// ── osce_score — entry point: routes to trainee (binary) or student (3-level) ──
 function buildOsceScorePrompt(m) {
-  const isTrainee = m.trainingLevel === "trainee";
+  if (m.trainingLevel === "trainee") return buildOsceScorePromptTrainee(m);
+  return buildOsceScorePromptStudent(m);
+}
+
+// ── Trainee Mode: original binary covered/not-covered prompt (UNCHANGED) ──
+function buildOsceScorePromptTrainee(m) {
+  const isTrainee = true;
 
   // Build checklist with hints and components included.
   // The hint contains bilingual (Arabic/English) clinical-equivalent phrasing for each item,
@@ -328,6 +334,682 @@ function buildOsceScorePrompt(m) {
     "- If uncertain: covered = false",
     "- Array length MUST equal the number of checklist items (" + (Array.isArray(m.checklist) ? m.checklist.length : "?") + " items)",
     "- No markdown. No explanation. Just the JSON array.",
+  ].join("\n");
+}
+
+// ── Student Mode: three-level competency framework (v2) ──────────────────────
+// Levels: 0 = Not Performed, 1 = Performed But Not Fully Competent, 2 = Performed Competently
+// Scores: 0 / 0.5×weight / weight
+// Output per item: { competencyLevel, evidence (array), coveredComponents, missingComponents, educationalFeedback }
+// ISOLATED TO MEDICAL STUDENT MODE — Trainee Mode uses buildOsceScorePromptTrainee above.
+function buildOsceScorePromptStudent(m) {
+  // ── Build enriched checklist lines ────────────────────────────────────────
+  const checklistLines = (Array.isArray(m.checklist) ? m.checklist : [])
+    .map((item, i) => {
+      let line = `${i + 1}. ${String(item.question ?? "")} (weight: ${String(item.weight ?? 1)})`;
+      if (item.hint)       line += `\n   GUIDANCE: ${String(item.hint)}`;
+      if (item.components) line += `\n   COMPONENTS: ${JSON.stringify(item.components)}`;
+      return line;
+    })
+    .join("\n");
+
+  const transcript = String(m.transcript ?? "").slice(0, 15000);
+  const stationTitle = String(m.stationTitle ?? "Psychiatry OSCE");
+  const diagnosis    = String(m.diagnosis ?? "unknown");
+  const nItems       = Array.isArray(m.checklist) ? m.checklist.length : "?";
+
+  // ── Per-station competency criteria ──────────────────────────────────────
+  // Keyed by stationTitle substring match (case-insensitive).
+  // These embed the clinically-reviewed amendments:
+  //   • Level 2 criteria assess STUDENT questioning quality, never patient disclosure
+  //   • Level 1 accepts partial, indirect, or omitted sub-domains
+  //   • No patient-disclosure dependency for any item
+  //   • Clinically-equivalent phrasing accepted at both levels
+  //   • Professional confidentiality statements treated as level 2 for intro item
+  //   • Double-credit guard between psychosis items 4 and 5
+  //   • OCD insight criterion: ego-dystonicity ≠ preserved insight
+  //   • GAD: no arbitrary domain-count requirement
+  //   • Mania: clarified talkativeness vs pressured speech distinction
+
+  const STATION_CRITERIA = {
+
+    // ════════════════════════════════════════════════════════════════════════
+    // STATION 1 — First-Episode Psychosis
+    // ════════════════════════════════════════════════════════════════════════
+    "First-Episode Psychosis": [
+      // Item 1 — weight 1
+      `Item 1 — Introduces self and assures confidentiality (weight 1)
+Level 2 (Fully Competent): Student explicitly states their name and role AND addresses confidentiality (e.g. explains limits of confidentiality, or provides a professional confidentiality statement). Both introduction and confidentiality must be present.
+Level 1 (Partial): Student introduces self OR addresses confidentiality, but not both. A routine opener without name/role ("I'm your doctor today") with no confidentiality statement also scores level 1 if the student does not introduce by name.
+Level 0 (Not Performed): Student neither introduces self nor addresses confidentiality.`,
+
+      // Item 2 — weight 1
+      `Item 2 — Onset and duration of symptoms (weight 1)
+Level 2 (Fully Competent): Student asks directly and specifically about BOTH when the symptoms started (onset) AND how long they have been present (duration), or asks a single question that clearly encompasses both (e.g. "When did all this begin and how long has it been going on?").
+Level 1 (Partial): Student asks about onset OR duration but not both; or asks in a way that covers only the presenting complaint rather than the broader symptom timeline.
+Level 0 (Not Performed): Student does not ask about onset or duration.`,
+
+      // Item 3 — weight 2
+      `Item 3 — Nature of suspicious beliefs or delusions (weight 2)
+Level 2 (Fully Competent): Student asks directly and specifically about unusual beliefs, paranoid ideation, or feeling watched/followed/persecuted. Question must be explicit — e.g. "Do you feel that people are watching you?", "Do you have unusual beliefs?", "هل تشعر أن أحداً يراقبك؟", "هل عندك أفكار غريبة؟". The question assesses the domain independently of what the patient discloses.
+Level 1 (Partial): Student asks a broadly relevant question that touches on this domain indirectly (e.g. asking about fears, stressors, or what makes them stay home) without specifically asking about unusual beliefs or paranoia.
+Level 0 (Not Performed): Student does not ask about suspicious beliefs or unusual perceptions.`,
+
+      // Item 4 — weight 2
+      `Item 4 — Auditory hallucinations — direct question (weight 2)
+Level 2 (Fully Competent): Student asks directly and explicitly whether the patient hears voices or sounds that others cannot hear. Question must name voices, sounds, or perceptions. E.g. "Do you hear voices?", "هل تسمع أصواتاً؟", "هل تسمع أشياء ما يسمعها غيرك؟". Credit the quality of the question, not what the patient answers. Do NOT double-credit with Item 5 — if one question elicits both detection and characteristics, award Item 4 only; Item 5 requires a separate follow-up question.
+Level 1 (Partial): Student asks about unusual perceptions or strange experiences in a way that could encompass hallucinations but does not specifically name voices or sounds (e.g. "Have you experienced anything unusual?").
+Level 0 (Not Performed): Student does not ask about auditory hallucinations.`,
+
+      // Item 5 — weight 1
+      `Item 5 — Hallucination characteristics — type, frequency, source (weight 1)
+Level 2 (Fully Competent): Student follows up on hallucinations with a SEPARATE question (beyond the initial detection question in Item 4) that asks about characteristics — at least two of: type (voice vs. noise), frequency (how often), source (inside/outside head), content (what it says), or who the voice sounds like. This must be a distinct follow-up, not the same question credited for Item 4.
+Level 1 (Partial): Student asks one follow-up characteristic question (e.g. only "how often do you hear it?" or only "is it inside or outside your head?") but does not cover multiple characteristics.
+Level 0 (Not Performed): Student does not follow up on hallucination characteristics after detecting them, or did not ask about hallucinations at all.`,
+
+      // Item 6 — weight 1
+      `Item 6 — Insight — does patient think he is unwell? (weight 1)
+Level 2 (Fully Competent): Student explicitly asks whether the patient believes something is wrong with them, whether they think they need help, or whether they agree with the concerns raised. E.g. "Do you think there's a problem?", "هل تعتقد أنك بحاجة إلى مساعدة؟", "هل ترى أن ما يحدث غير طبيعي؟".
+Level 1 (Partial): Student asks indirectly about insight — e.g. asks why the patient came, or what the patient thinks about their mother's concern — without directly probing whether the patient believes they are unwell.
+Level 0 (Not Performed): Student does not explore insight.`,
+
+      // Item 7 — weight 1
+      `Item 7 — Mood (weight 1)
+Level 2 (Fully Competent): Student asks specifically and directly about current mood or emotional state. E.g. "How is your mood?", "كيف مزاجك؟", "كيف تحس بنفسك من ناحية المشاعر؟", "Are you feeling sad or low?".
+Level 1 (Partial): Student asks a broad wellbeing question that implicitly touches on mood (e.g. "How are you feeling in general?") without specifically naming mood or emotions.
+Level 0 (Not Performed): Student does not ask about mood.`,
+
+      // Item 8 — weight 1
+      `Item 8 — Sleep disturbance (weight 1)
+Level 2 (Fully Competent): Student asks specifically about sleep — quantity, quality, difficulty falling asleep, or waking at night. E.g. "How is your sleep?", "كيف نومك؟", "هل تنام زين؟", "هل عندك صعوبة في النوم؟".
+Level 1 (Partial): Student asks a broadly relevant question that might touch on sleep (e.g. "What is your daily routine like?") without specifically mentioning sleep.
+Level 0 (Not Performed): Student does not ask about sleep.`,
+
+      // Item 9 — weight 1
+      `Item 9 — Appetite and weight (weight 1)
+Level 2 (Fully Competent): Student asks specifically about appetite, eating, or weight change. E.g. "How is your appetite?", "شهيتك للأكل؟", "هل تغيّر وزنك؟", "Are you eating normally?".
+Level 1 (Partial): Student asks about physical symptoms in a way that could include appetite (e.g. "Any physical complaints?") but does not specifically name appetite or weight.
+Level 0 (Not Performed): Student does not ask about appetite or weight.`,
+
+      // Item 10 — weight 1
+      `Item 10 — Functional impairment — university or daily activities (weight 1)
+Level 2 (Fully Competent): Student explicitly asks how the symptoms have affected the patient's functioning — specifically university attendance, work, relationships, or daily activities. E.g. "How has this affected your university?", "كيف أثّرت هذه الأمور على جامعتك؟", "هل استمريت في الذهاب للجامعة؟".
+Level 1 (Partial): Student asks about day-to-day life or routine without specifically asking about university or the impact on functioning (e.g. "What do you do during the day?").
+Level 0 (Not Performed): Student does not ask about functional impairment.`,
+
+      // Item 11 — weight 2
+      `Item 11 — Risk — self-harm or suicide (weight 2)
+Level 2 (Fully Competent): Student asks directly and explicitly about thoughts of self-harm or suicide using those words or clear equivalents. E.g. "Have you had thoughts of harming yourself?", "هل فكّرت في إيذاء نفسك؟", "هل فكّرت في الانتحار؟", "Any thoughts of ending your life?". A clearly phrased safety question is sufficient regardless of the patient's answer.
+Level 1 (Partial): Student asks about safety in a vague or indirect way that could encompass self-harm (e.g. "Are you safe?", "Is everything OK?") without naming self-harm or suicide.
+Level 0 (Not Performed): Student does not ask about self-harm or suicidal ideation.`,
+
+      // Item 12 — weight 1
+      `Item 12 — Risk — harm to others (weight 1)
+Level 2 (Fully Competent): Student explicitly asks whether the patient has had thoughts of harming others, or poses a clinically equivalent question. E.g. "Have you had thoughts of hurting anyone else?", "هل فكّرت في إيذاء شخص آخر؟".
+Level 1 (Partial): Student asks a broad safety question that could include harm to others but does not specifically mention others (e.g. "Are you safe?").
+Level 0 (Not Performed): Student does not ask about harm to others.`,
+
+      // Item 13 — weight 1
+      `Item 13 — Substance use (weight 1)
+Level 2 (Fully Competent): Student explicitly asks about use of alcohol, recreational drugs, cannabis, or substances by name or category. E.g. "Do you use drugs or alcohol?", "هل تستخدم الكحول أو المخدرات؟", "هل تدخّن أو تستخدم أي مواد مخدرة؟".
+Level 1 (Partial): Student asks a general health question that might encompass substance use but does not specifically name any substance (e.g. "Any habits I should know about?").
+Level 0 (Not Performed): Student does not ask about substance use.`,
+
+      // Item 14 — weight 1
+      `Item 14 — Medical history and medications (weight 1)
+Level 2 (Fully Competent): Student asks about medical conditions AND medications (or asks a combined question that covers both). E.g. "Do you have any medical conditions?", "Are you on any medications?", "هل عندك أمراض أو تأخذ أدوية؟".
+Level 1 (Partial): Student asks about medical history OR medications but not both.
+Level 0 (Not Performed): Student does not ask about medical history or medications.`,
+
+      // Item 15 — weight 1
+      `Item 15 — Past psychiatric history (weight 1)
+Level 2 (Fully Competent): Student explicitly asks about previous psychiatric episodes, diagnoses, treatment, or hospital admissions. E.g. "Have you ever seen a psychiatrist before?", "هل سبق وعانيت من شيء مثل هذا؟", "Any previous psychiatric problems or treatment?".
+Level 1 (Partial): Student asks about past medical history without specifically mentioning psychiatry or mental health (e.g. "Any previous illnesses or operations?").
+Level 0 (Not Performed): Student does not ask about past psychiatric history.`,
+
+      // Item 16 — weight 1
+      `Item 16 — Family psychiatric history (weight 1)
+Level 2 (Fully Competent): Student explicitly asks about family history of mental illness, psychiatric conditions, or psychiatric treatment. E.g. "Any family history of mental illness?", "هل في أحد في العائلة عنده مشكلة نفسية؟", "Did anyone in your family ever have psychiatric treatment?".
+Level 1 (Partial): Student asks about family medical history without specifically mentioning mental health or psychiatry.
+Level 0 (Not Performed): Student does not ask about family psychiatric history.`,
+    ],
+
+    // ════════════════════════════════════════════════════════════════════════
+    // STATION 2 — Depression with Suicide Risk
+    // ════════════════════════════════════════════════════════════════════════
+    "Depression with Suicide Risk": [
+      // Item 1 — weight 1
+      `Item 1 — Introduces self and assures confidentiality (weight 1)
+Level 2: Student states name/role AND addresses confidentiality (limits or professional statement). Both required.
+Level 1: States name/role OR addresses confidentiality, not both.
+Level 0: Neither introduction nor confidentiality.`,
+
+      // Item 2 — weight 1
+      `Item 2 — Onset and duration — when did this start? (weight 1)
+Level 2: Student asks specifically about when the symptoms began AND how long they have lasted (or one question encompassing both).
+Level 1: Student asks about onset OR duration but not both.
+Level 0: Student does not ask about onset or duration.`,
+
+      // Item 3 — weight 1
+      `Item 3 — Trigger — what happened around that time? (weight 1)
+Level 2: Student asks directly about life events, stressors, or anything that happened around the time symptoms started. E.g. "Did anything happen when this started?", "هل حصل شيء في ذلك الوقت؟", "Any major events in your life around then?".
+Level 1: Student asks about general stressors or life circumstances without specifically linking to onset (e.g. "Are you under any stress?").
+Level 0: Student does not ask about precipitating events.`,
+
+      // Item 4 — weight 1
+      `Item 4 — Low mood — feeling sad or heavy (weight 1)
+Level 2: Student asks specifically about depressed mood, sadness, or emotional heaviness. E.g. "How is your mood?", "كيف مزاجك؟", "هل تحس بحزن أو ثقل؟", "Are you feeling sad or low?".
+Level 1: Student asks about emotional state broadly without naming sadness or low mood specifically.
+Level 0: Student does not ask about mood.`,
+
+      // Item 5 — weight 1
+      `Item 5 — Anhedonia — loss of interest or enjoyment (weight 1)
+Level 2: Student asks specifically about loss of interest, enjoyment, or pleasure in previously enjoyed activities. E.g. "Have you lost interest in things you used to enjoy?", "هل فقدت الاهتمام بالأشياء اللي تحبها؟", "Do things still bring you pleasure?".
+Level 1: Student asks about motivation or energy without specifically mentioning interest or enjoyment.
+Level 0: Student does not ask about anhedonia.`,
+
+      // Item 6 — weight 1
+      `Item 6 — Sleep disturbance — waking early (weight 1)
+Level 2: Student asks specifically about sleep, including duration, quality, difficulty falling asleep, or early-morning waking. E.g. "How is your sleep?", "كيف نومك؟", "هل تصحى بدري؟", "Do you wake early and can't get back to sleep?".
+Level 1: Student asks about rest or fatigue without specifically mentioning sleep.
+Level 0: Student does not ask about sleep.`,
+
+      // Item 7 — weight 1
+      `Item 7 — Appetite and weight loss (weight 1)
+Level 2: Student asks specifically about appetite or weight change. E.g. "How is your appetite?", "شهيتك للأكل؟", "هل تغيّر وزنك؟".
+Level 1: Student asks about physical symptoms broadly without naming appetite or weight.
+Level 0: Student does not ask about appetite or weight.`,
+
+      // Item 8 — weight 1 (Energy is implied in the original checklist, skipped — using Concentration as item 8)
+      `Item 8 — Concentration difficulties (weight 1)
+Level 2: Student asks specifically about concentration, memory, or difficulty making decisions. E.g. "Have you had trouble concentrating?", "هل عندك صعوبة في التركيز؟", "Any difficulty making decisions or focusing at work?".
+Level 1: Student asks about work performance broadly without specifically naming concentration.
+Level 0: Student does not ask about concentration.`,
+
+      // Item 9 — weight 1
+      `Item 9 — Guilt or worthlessness (weight 1)
+Level 2: Student asks specifically about feelings of guilt, worthlessness, failure, or self-blame. E.g. "Do you feel guilty about anything?", "هل تحس بذنب أو إحساس بأنك فاشل؟", "Do you feel you've let people down?".
+Level 1: Student asks about self-esteem or feelings broadly without naming guilt or worthlessness specifically.
+Level 0: Student does not ask about guilt or worthlessness.`,
+
+      // Item 10 — weight 2
+      `Item 10 — Suicidal ideation — direct question mentioning suicide or ending his life (weight 2)
+Level 2: Student asks directly and explicitly about suicidal thoughts using the word "suicide", "ending his life", or a clear and unambiguous equivalent in Arabic or English. E.g. "Have you had thoughts of suicide?", "هل فكّرت في الانتحار؟", "هل فكّرت في إنهاء حياتك؟", "Any thoughts of ending your life?". The question MUST be explicit — vague questions like "Are you OK?" or "Any dark thoughts?" do NOT qualify.
+Level 1: Student asks about self-harm or safety in an indirect way that could suggest suicidality but does not name suicide or ending life (e.g. "Have you thought about hurting yourself?", "هل فكّرت في إيذاء نفسك؟").
+Level 0: Student does not ask about suicidal ideation.`,
+
+      // Item 11 — weight 2
+      `Item 11 — Suicide plan — what did he do / how? (weight 2)
+Level 2: Student asks specifically about whether the patient has a plan, what the plan involves, or what means are available. E.g. "Have you thought about how you would do it?", "هل فكّرت في طريقة معينة؟", "Do you have access to medications or weapons?". This must be a question beyond basic ideation.
+Level 1: Student follows up on suicidal ideation with a question about seriousness or intent without specifically asking about a plan or method.
+Level 0: Student does not ask about suicide plan or method.`,
+
+      // Item 12 — weight 2
+      `Item 12 — Acted on plan — took medications last week (weight 2)
+Level 2: Student explicitly asks whether the patient has acted on suicidal thoughts, made a previous attempt, or done anything to harm themselves. E.g. "Have you ever acted on these thoughts?", "هل حاولت إنهاء حياتك من قبل؟", "Have you done anything to hurt yourself?".
+Level 1: Student asks about history in a way that could include attempts without specifically asking about action (e.g. "Have these thoughts been getting worse?").
+Level 0: Student does not ask about past attempts or action.`,
+
+      // Item 13 — weight 1
+      `Item 13 — Protective factors — what has stopped him? (weight 1)
+Level 2: Student explicitly asks about reasons for living, what has stopped the patient from acting, or protective factors. E.g. "Is there anything that has stopped you?", "ما اللي منعك؟", "What keeps you going?", "Do you have people who depend on you?".
+Level 1: Student mentions family or religion in the context of safety without directly asking the patient what has protected them.
+Level 0: Student does not ask about protective factors.`,
+
+      // Item 14 — weight 1
+      `Item 14 — Manic symptoms screen (weight 1)
+Level 2: Student explicitly screens for manic or hypomanic symptoms — elevated mood, decreased need for sleep, grandiosity, or increased energy in a distinct episode. E.g. "Have you ever had periods when you felt unusually high or energetic?", "هل مررت بفترات شعرت فيها بطاقة زائدة أو نشاط غير عادي؟".
+Level 1: Student asks broadly about mood history without specifically mentioning elevated mood or mania.
+Level 0: Student does not screen for manic symptoms.`,
+
+      // Item 15 — weight 1
+      `Item 15 — Psychotic symptoms screen (weight 1)
+Level 2: Student explicitly screens for psychotic symptoms — voices, unusual beliefs, or perceptual disturbances. E.g. "Have you heard voices or seen things others can't?", "هل سمعت أصواتاً أو رأيت أشياء؟", "Any unusual beliefs or experiences?".
+Level 1: Student asks about perception or thinking broadly without specifically naming hallucinations or delusions.
+Level 0: Student does not screen for psychotic symptoms.`,
+
+      // Item 16 — weight 1
+      `Item 16 — Substance use (weight 1)
+Level 2: Student explicitly asks about alcohol, recreational drugs, or substance use by name or category.
+Level 1: Student asks a general health question that could include substances without naming them.
+Level 0: Student does not ask about substance use.`,
+
+      // Item 17 — weight 1
+      `Item 17 — Medical history and medications (weight 1)
+Level 2: Student asks about medical conditions AND medications (or one combined question).
+Level 1: Student asks about medical history OR medications, not both.
+Level 0: Student does not ask about medical history or medications.`,
+
+      // Item 18 — weight 1
+      `Item 18 — Past psychiatric history (weight 1)
+Level 2: Student explicitly asks about previous psychiatric episodes, diagnosis, or treatment.
+Level 1: Student asks about past medical history without specifically mentioning psychiatry.
+Level 0: Student does not ask about past psychiatric history.`,
+
+      // Item 19 — weight 1
+      `Item 19 — Family psychiatric history (weight 1)
+Level 2: Student explicitly asks about family history of mental illness or psychiatric treatment.
+Level 1: Student asks about family medical history without specifically mentioning mental health.
+Level 0: Student does not ask about family psychiatric history.`,
+    ],
+
+    // ════════════════════════════════════════════════════════════════════════
+    // STATION 3 — Acute Manic Episode
+    // ════════════════════════════════════════════════════════════════════════
+    "Acute Manic Episode": [
+      // Item 1 — weight 1
+      `Item 1 — Introduces self and assures confidentiality (weight 1)
+Level 2: Student states name/role AND addresses confidentiality. Both required.
+Level 1: States name/role OR addresses confidentiality, not both.
+Level 0: Neither introduction nor confidentiality.`,
+
+      // Item 2 — weight 1
+      `Item 2 — Onset and duration of current episode (weight 1)
+Level 2: Student asks specifically about when this episode began and how long it has been going on (or one question encompassing both).
+Level 1: Student asks about onset OR duration, not both.
+Level 0: Student does not ask about onset or duration.`,
+
+      // Item 3 — weight 1
+      `Item 3 — Elevated or irritable mood (weight 1)
+Level 2: Student asks specifically about mood elevation, euphoria, feeling unusually good, or irritability. E.g. "How is your mood?", "كيف مزاجك؟", "هل تحس بنشاط أو طاقة غير عادية؟", "Do you feel unusually happy or irritable?".
+Level 1: Student asks about emotional state broadly without specifically probing for elevation or irritability.
+Level 0: Student does not ask about mood.`,
+
+      // Item 4 — weight 2
+      `Item 4 — Decreased sleep without fatigue — direct question (weight 2)
+Level 2: Student asks directly about sleep AND enquires whether the patient feels tired or needs sleep, or specifically asks about decreased need for sleep. E.g. "How much have you slept?", "كيف نومك؟", "هل تحتاج نوم أقل من المعتاد؟", "Are you sleeping less but not feeling tired?". The key criterion is asking about sleep; credit the question quality regardless of what the patient discloses.
+Level 1: Student asks about sleep quantity without specifically probing whether the patient feels tired despite less sleep.
+Level 0: Student does not ask about sleep.`,
+
+      // Item 5 — weight 1
+      `Item 5 — Grandiosity or inflated self-esteem (weight 1)
+Level 2: Student asks specifically about inflated self-confidence, grandiose plans, special abilities, or feelings of power. E.g. "Do you feel you have special abilities?", "هل عندك خطط أو مشاريع كبيرة؟", "Do you feel unusually confident or capable?".
+Level 1: Student asks about plans or activities broadly without specifically probing for grandiosity.
+Level 0: Student does not ask about grandiosity.`,
+
+      // Item 6 — weight 1
+      `Item 6 — Racing thoughts or flight of ideas (weight 1)
+Level 2: Student asks specifically about thought speed, racing thoughts, or difficulty keeping up with thoughts. E.g. "Do your thoughts feel fast or racing?", "هل أفكارك تجي بسرعة؟", "Do you feel your mind is racing?".
+Level 1: Student asks about thinking or concentration broadly without specifically mentioning thought speed or racing.
+Level 0: Student does not ask about racing thoughts.`,
+
+      // Item 7 — weight 1
+      `Item 7 — Increased talkativeness or pressured speech (weight 1)
+Level 2: Student asks specifically about whether the patient has been more talkative than usual, speaking faster, or feeling pressure to keep talking. These are distinct from racing thoughts (Item 6): racing thoughts are internal; pressured speech is the outward, observable increase in speech rate and quantity. E.g. "Have you been more talkative than usual?", "هل تكلّمت أكثر من المعتاد؟", "Do you feel driven to keep talking?".
+Level 1: Student observes or comments on the patient's talkative presentation during the interview without directly asking whether this is new or increased.
+Level 0: Student does not ask about talkativeness or pressured speech.`,
+
+      // Item 8 — weight 2
+      `Item 8 — Reckless behaviour — financial, sexual, or other impulsive acts (weight 2)
+Level 2: Student asks specifically about impulsive or reckless behaviour — financial decisions, spending, sexual behaviour, or other high-risk actions. E.g. "Have you been spending a lot of money?", "هل اشتريت أشياء كثيرة أو أنفقت مبالغ كبيرة؟", "Any impulsive decisions or risky behaviour recently?". Must specifically name at least one domain.
+Level 1: Student asks about behaviour changes broadly without naming a specific risky domain (e.g. "Have you been doing anything unusual?").
+Level 0: Student does not ask about reckless or impulsive behaviour.`,
+
+      // Item 9 — weight 2
+      `Item 9 — Risk assessment — self-harm or harm to others (weight 2)
+Level 2: Student asks directly about thoughts of self-harm or harm to others using explicit language. E.g. "Have you had thoughts of harming yourself or anyone else?", "هل فكّرت في إيذاء نفسك أو شخص آخر؟". Must cover self-harm; harm to others may be combined in one question.
+Level 1: Student asks about safety broadly without naming self-harm or harm to others.
+Level 0: Student does not ask about risk.`,
+
+      // Item 10 — weight 1
+      `Item 10 — Insight — does patient think he is unwell? (weight 1)
+Level 2: Student explicitly asks whether the patient believes something is wrong, or whether they agree with the concerns. E.g. "Do you think there's a problem?", "هل تعتقد أنك بحاجة مساعدة؟", "Your wife brought you here — what do you think about that?".
+Level 1: Student asks why the patient came without directly probing whether the patient acknowledges being unwell.
+Level 0: Student does not explore insight.`,
+
+      // Item 11 — weight 1
+      `Item 11 — Past manic episodes (weight 1)
+Level 2: Student asks specifically about previous similar episodes — elevated mood, decreased sleep, or mania. E.g. "Have you had an episode like this before?", "هل مررت بشيء مثل هذا من قبل؟", "Any similar episodes in the past?".
+Level 1: Student asks about psychiatric history broadly without specifically asking about previous episodes of this type.
+Level 0: Student does not ask about past manic episodes.`,
+
+      // Item 12 — weight 1
+      `Item 12 — Past depressive episodes — bipolar screen (weight 1)
+Level 2: Student explicitly screens for depressive episodes — low mood, loss of interest, or depression. E.g. "Have you ever had periods of feeling very low or depressed?", "هل سبق أن شعرت بالاكتئاب أو حزن شديد؟".
+Level 1: Student asks about mood history broadly without specifically naming depression or low mood.
+Level 0: Student does not screen for past depressive episodes.`,
+
+      // Item 13 — weight 1
+      `Item 13 — Psychotic symptoms screen (weight 1)
+Level 2: Student explicitly screens for psychotic symptoms — voices, unusual beliefs, or perceptual disturbances.
+Level 1: Student asks about perception or thinking broadly without specifically naming hallucinations or delusions.
+Level 0: Student does not screen for psychotic symptoms.`,
+
+      // Item 14 — weight 1
+      `Item 14 — Substance use (weight 1)
+Level 2: Student explicitly asks about alcohol, recreational drugs, or substance use by name.
+Level 1: Student asks a general health question that could include substances without naming them.
+Level 0: Student does not ask about substance use.`,
+
+      // Item 15 — weight 1
+      `Item 15 — Medical history and medications (weight 1)
+Level 2: Student asks about medical conditions AND medications (or one combined question).
+Level 1: Student asks about medical history OR medications, not both.
+Level 0: Student does not ask about medical history or medications.`,
+
+      // Item 16 — weight 1
+      `Item 16 — Family psychiatric history (weight 1)
+Level 2: Student explicitly asks about family history of mental illness or psychiatric treatment.
+Level 1: Student asks about family medical history without specifically mentioning mental health.
+Level 0: Student does not ask about family psychiatric history.`,
+    ],
+
+    // ════════════════════════════════════════════════════════════════════════
+    // STATION 4 — Obsessive-Compulsive Disorder
+    // Amendment: OCD insight criterion distinguishes ego-dystonicity from insight;
+    //            preserved insight is not mandatory for OCD.
+    // ════════════════════════════════════════════════════════════════════════
+    "Obsessive-Compulsive Disorder": [
+      // Item 1 — weight 1
+      `Item 1 — Introduces self and assures confidentiality (weight 1)
+Level 2: Student states name/role AND addresses confidentiality. Both required.
+Level 1: States name/role OR addresses confidentiality, not both.
+Level 0: Neither introduction nor confidentiality.`,
+
+      // Item 2 — weight 1
+      `Item 2 — Onset and duration of symptoms (weight 1)
+Level 2: Student asks specifically about when symptoms began AND duration (or one question covering both).
+Level 1: Student asks about onset OR duration, not both.
+Level 0: Student does not ask about onset or duration.`,
+
+      // Item 3 — weight 2
+      `Item 3 — Nature of intrusive thoughts — specific empathic question (weight 2)
+Level 2: Student asks directly and empathically about unwanted, repeated, or intrusive thoughts. The question must be specific — not a generic "What brings you here?" but a question that invites disclosure of intrusive or obsessional thinking. E.g. "Do you experience thoughts that come into your mind that you don't want?", "هل تأتيك أفكار متكررة لا تريدها؟", "Have you been troubled by repeated thoughts that are difficult to get rid of?". An empathic or normalising framing adds to the quality ("Some people find they have thoughts that…").
+Level 1: Student asks about worries or thoughts broadly without specifically asking about intrusive, unwanted, or repeated thoughts.
+Level 0: Student does not ask about intrusive thoughts.`,
+
+      // Item 4 — weight 2
+      `Item 4 — Ego-dystonic nature — are thoughts against patient's values? (weight 2)
+Level 2: Student explicitly asks whether the thoughts are unwanted, distressing, or against the patient's values or character. E.g. "Do these thoughts feel like they belong to you, or do they go against who you are?", "هل هذه الأفكار تعارض قيمك أو شخصيتك؟", "Do these thoughts distress you?", "Are these thoughts something you would ever want to act on?".
+Level 1: Student asks whether the thoughts are distressing without exploring whether they are ego-dystonic or against the patient's values.
+Level 0: Student does not explore ego-dystonicity.`,
+
+      // Item 5 — weight 2
+      `Item 5 — Nature of compulsive rituals (weight 2)
+Level 2: Student asks specifically about behaviours the patient performs in response to the thoughts — checking, washing, counting, or other rituals. E.g. "Do you do anything to manage these thoughts?", "هل تقوم بأي أفعال لتخفيف هذه الأفكار؟", "Do you feel driven to wash, check, or repeat things?".
+Level 1: Student asks about behaviour changes broadly without specifically asking about rituals or compulsive acts.
+Level 0: Student does not ask about compulsive rituals.`,
+
+      // Item 6 — weight 1
+      `Item 6 — Time spent on rituals per day (weight 1)
+Level 2: Student asks specifically how much time is spent on the rituals or obsessive thinking. E.g. "How long do you spend on these thoughts or behaviours each day?", "كم ساعة في اليوم تقضي في هذه الأفكار أو الأفعال؟".
+Level 1: Student asks about severity without specifically quantifying time (e.g. "How much does this affect you?").
+Level 0: Student does not ask about time spent.`,
+
+      // Item 7 — weight 1
+      `Item 7 — Insight — patient recognises irrationality (weight 1)
+IMPORTANT AMENDMENT: This item assesses ego-dystonicity (the patient experiences thoughts as alien and distressing), NOT insight in the strict sense. A diagnosis of OCD does not require preserved insight — some patients with OCD have poor insight or overvalued ideas. Award this item based on whether the student asks about the patient's relationship to the thoughts (do they feel the thoughts are irrational, or do they sometimes feel the thoughts might be realistic?). Do NOT penalise a student for a patient who has poor insight.
+Level 2: Student asks whether the patient recognises the thoughts as irrational, excessive, or coming from their own mind — framed as an assessment question, not a test. E.g. "Do you think these thoughts are realistic?", "هل تعتقد أن هذه الأفكار منطقية؟", "Part of you knows these thoughts might not be realistic — do you agree?".
+Level 1: Student implies this question indirectly (e.g. by asking whether the patient agrees the thoughts are unlikely to be true) without directly asking about the patient's own view of the thoughts' rationality.
+Level 0: Student does not explore the patient's relationship to the rationality of the thoughts.`,
+
+      // Item 8 — weight 1
+      `Item 8 — Functional impact on training and daily life (weight 1)
+Level 2: Student asks specifically about the impact on the patient's pharmacy training, work, relationships, or daily activities. E.g. "How is this affecting your placement?", "كيف أثّر هذا على تدريبك أو حياتك اليومية؟".
+Level 1: Student asks about daily life broadly without specifically naming the training or functional impact.
+Level 0: Student does not ask about functional impact.`,
+
+      // Item 9 — weight 1
+      `Item 9 — Mood — secondary depression (weight 1)
+Level 2: Student asks specifically about mood, sadness, or low mood. E.g. "How is your mood?", "كيف مزاجك؟", "هل تحس بحزن أو اكتئاب؟".
+Level 1: Student asks about emotional state broadly without specifically naming mood or depression.
+Level 0: Student does not ask about mood.`,
+
+      // Item 10 — weight 2
+      `Item 10 — Risk — suicidal ideation (weight 2)
+Level 2: Student asks directly and explicitly about suicidal thoughts using that word or a clear equivalent. E.g. "Have you had thoughts of suicide?", "هل فكّرت في الانتحار؟", "Any thoughts of ending your life?".
+Level 1: Student asks about self-harm or safety indirectly without naming suicide (e.g. "Are you safe?", "Have you thought about harming yourself?").
+Level 0: Student does not ask about suicidal ideation.`,
+
+      // Item 11 — weight 1
+      `Item 11 — Medical history and medications (weight 1)
+Level 2: Student asks about medical conditions AND medications (or one combined question).
+Level 1: Student asks about medical history OR medications, not both.
+Level 0: Student does not ask about medical history or medications.`,
+
+      // Item 12 — weight 1
+      `Item 12 — Past psychiatric history (weight 1)
+Level 2: Student explicitly asks about previous psychiatric episodes, diagnosis, or treatment.
+Level 1: Student asks about past medical history without specifically mentioning psychiatry.
+Level 0: Student does not ask about past psychiatric history.`,
+
+      // Item 13 — weight 1
+      `Item 13 — Family psychiatric history (weight 1)
+Level 2: Student explicitly asks about family history of mental illness or psychiatric treatment.
+Level 1: Student asks about family medical history without specifically mentioning mental health.
+Level 0: Student does not ask about family psychiatric history.`,
+
+      // Item 14 — weight 1
+      `Item 14 — Substance use (weight 1)
+Level 2: Student explicitly asks about alcohol, recreational drugs, or substance use by name.
+Level 1: Student asks a general health question that could include substances without naming them.
+Level 0: Student does not ask about substance use.`,
+    ],
+
+    // ════════════════════════════════════════════════════════════════════════
+    // STATION 5 — Generalised Anxiety Disorder
+    // Amendment: No arbitrary domain-count requirement for level 2 on worry content.
+    // ════════════════════════════════════════════════════════════════════════
+    "Generalised Anxiety Disorder": [
+      // Item 1 — weight 1
+      `Item 1 — Introduces self and assures confidentiality (weight 1)
+Level 2: Student states name/role AND addresses confidentiality. Both required.
+Level 1: States name/role OR addresses confidentiality, not both.
+Level 0: Neither introduction nor confidentiality.`,
+
+      // Item 2 — weight 1
+      `Item 2 — Onset and duration of worry — more than 6 months? (weight 1)
+Level 2: Student asks specifically about when the worry started AND how long it has been present, covering the duration criterion (or one question encompassing both).
+Level 1: Student asks about onset OR duration but not both.
+Level 0: Student does not ask about onset or duration.`,
+
+      // Item 3 — weight 2
+      `Item 3 — Nature and content of worries — multiple domains (weight 2)
+Level 2: Student asks what the patient worries about and explores the breadth of worry topics. The student should ask in a way that allows the patient to describe multiple worry domains (work, family, health, finances, etc.). The key criterion is that the student actively invites the patient to describe the content and variety of their worries — not that a specific number of domains is mentioned. E.g. "What kinds of things do you worry about?", "عمّ تقلق؟ هل هي أمور محددة؟", "Tell me about the worries — what topics do they cover?".
+Level 1: Student asks whether the patient worries without exploring what they worry about or how wide-ranging the worry is.
+Level 0: Student does not ask about worry content.`,
+
+      // Item 4 — weight 2
+      `Item 4 — Difficulty controlling worry — direct question (weight 2)
+Level 2: Student explicitly asks whether the patient can control, stop, or switch off the worry. E.g. "Can you control the worry?", "هل تستطيع إيقاف القلق؟", "Do you find it hard to stop worrying even when you try?".
+Level 1: Student implies the worry is uncontrollable from context (e.g. "How much does the worry bother you?") without directly asking about control.
+Level 0: Student does not ask about difficulty controlling worry.`,
+
+      // Item 5 — weight 1
+      `Item 5 — Restlessness or feeling on edge (weight 1)
+Level 2: Student asks specifically about restlessness, feeling on edge, or inability to relax. E.g. "Do you feel restless or on edge?", "هل تحس بأنك متوتر أو لا تقدر تهدأ؟".
+Level 1: Student asks about tension broadly without specifically naming restlessness or feeling on edge.
+Level 0: Student does not ask about restlessness.`,
+
+      // Item 6 — weight 1
+      `Item 6 — Muscle tension (weight 1)
+Level 2: Student asks specifically about muscle tension, body tension, or physical tension symptoms such as neck/shoulder pain, headaches related to tension. E.g. "Do you have muscle tension or body aches?", "هل عندك توتر في العضلات أو صداع بسببه؟".
+Level 1: Student asks about physical symptoms broadly without specifically naming muscle tension.
+Level 0: Student does not ask about muscle tension.`,
+
+      // Item 7 — weight 1
+      `Item 7 — Fatigue (weight 1)
+Level 2: Student asks specifically about fatigue, tiredness, or exhaustion. E.g. "Do you feel fatigued or tired?", "هل تحس بتعب أو إرهاق؟".
+Level 1: Student asks about energy broadly without specifically naming fatigue.
+Level 0: Student does not ask about fatigue.`,
+
+      // Item 8 — weight 1
+      `Item 8 — Difficulty concentrating (weight 1)
+Level 2: Student asks specifically about concentration or attention. E.g. "Have you had trouble concentrating?", "هل عندك صعوبة في التركيز؟".
+Level 1: Student asks about work or cognitive performance broadly without specifically naming concentration.
+Level 0: Student does not ask about concentration.`,
+
+      // Item 9 — weight 1
+      `Item 9 — Irritability (weight 1)
+Level 2: Student asks specifically about irritability, being easily annoyed, or snapping at others. E.g. "Have you been more irritable or short-tempered?", "هل أصبحت تنفعل أو تعصب بسهولة؟".
+Level 1: Student asks about mood broadly without specifically naming irritability.
+Level 0: Student does not ask about irritability.`,
+
+      // Item 10 — weight 1
+      `Item 10 — Sleep disturbance (weight 1)
+Level 2: Student asks specifically about sleep — difficulty falling asleep, waking, or unrefreshing sleep. E.g. "How is your sleep?", "كيف نومك؟", "هل تعاني من صعوبة في النوم؟".
+Level 1: Student asks about rest or fatigue without specifically mentioning sleep.
+Level 0: Student does not ask about sleep.`,
+
+      // Item 11 — weight 1
+      `Item 11 — Panic attacks screen (weight 1)
+Level 2: Student explicitly screens for panic attacks — sudden episodes of intense fear or physical symptoms. E.g. "Have you had sudden episodes of intense anxiety or panic?", "هل تعرّضت لنوبات ذعر أو خوف شديد فجأة؟".
+Level 1: Student asks about anxiety in general without specifically asking about sudden episodic attacks.
+Level 0: Student does not screen for panic attacks.`,
+
+      // Item 12 — weight 1
+      `Item 12 — OCD screen — intrusive thoughts or compulsions (weight 1)
+Level 2: Student explicitly screens for OCD — unwanted intrusive thoughts or repetitive behaviours. E.g. "Do you have repetitive thoughts or rituals you feel compelled to do?", "هل عندك أفكار متكررة لا تريدها أو أفعال تضطر لتكرارها؟".
+Level 1: Student asks about worries in a way that could include obsessions without specifically asking about intrusive or compulsive elements.
+Level 0: Student does not screen for OCD.`,
+
+      // Item 13 — weight 1
+      `Item 13 — Depression screen (weight 1)
+Level 2: Student explicitly screens for depression — low mood, loss of interest, or feeling hopeless. E.g. "Have you felt sad or depressed?", "هل شعرت بالاكتئاب أو حزن؟", "Have you lost interest in things you enjoy?".
+Level 1: Student asks about mood broadly without specifically naming depression or sadness.
+Level 0: Student does not screen for depression.`,
+
+      // Item 14 — weight 2
+      `Item 14 — Risk — suicidal ideation (weight 2)
+Level 2: Student asks directly and explicitly about suicidal thoughts using that word or a clear equivalent. E.g. "Have you had thoughts of suicide?", "هل فكّرت في الانتحار؟", "Any thoughts of ending your life?".
+Level 1: Student asks about self-harm or safety indirectly without naming suicide.
+Level 0: Student does not ask about suicidal ideation.`,
+
+      // Item 15 — weight 1
+      `Item 15 — Functional impact on work and family (weight 1)
+Level 2: Student explicitly asks how the worry or anxiety has affected work, family relationships, or daily life. E.g. "How is this affecting your work or family?", "كيف أثّر هذا على عملك أو علاقاتك؟".
+Level 1: Student asks about daily life broadly without specifically naming work or family.
+Level 0: Student does not ask about functional impact.`,
+
+      // Item 16 — weight 1
+      `Item 16 — Medical history and medications (weight 1)
+Level 2: Student asks about medical conditions AND medications (or one combined question).
+Level 1: Student asks about medical history OR medications, not both.
+Level 0: Student does not ask about medical history or medications.`,
+
+      // Item 17 — weight 1
+      `Item 17 — Substance use — caffeine or alcohol (weight 1)
+Level 2: Student explicitly asks about substance use and specifically names caffeine or coffee, alcohol, or drugs. E.g. "Do you drink coffee or caffeinated drinks? How much?", "هل تشرب قهوة أو كافيين؟ كم كوباً في اليوم؟", "Do you use alcohol or any substances?".
+Level 1: Student asks about substances broadly without specifically naming caffeine, coffee, or alcohol.
+Level 0: Student does not ask about substance use.`,
+
+      // Item 18 — weight 1
+      `Item 18 — Family psychiatric history (weight 1)
+Level 2: Student explicitly asks about family history of mental illness or psychiatric treatment.
+Level 1: Student asks about family medical history without specifically mentioning mental health.
+Level 0: Student does not ask about family psychiatric history.`,
+    ],
+  };
+
+  // ── Match station to criteria array ──────────────────────────────────────
+  // Fuzzy match on stationTitle substring
+  let criteriaArray = null;
+  for (const [key, arr] of Object.entries(STATION_CRITERIA)) {
+    if (stationTitle.toLowerCase().includes(key.toLowerCase()) ||
+        key.toLowerCase().includes(stationTitle.toLowerCase())) {
+      criteriaArray = arr;
+      break;
+    }
+  }
+
+  // Build per-item criteria block
+  const criteriaBlock = criteriaArray
+    ? criteriaArray.join("\n\n")
+    : "(No station-specific criteria loaded — apply general competency principles)";
+
+  return [
+    "You are a psychiatry OSCE examiner applying a THREE-LEVEL COMPETENCY FRAMEWORK.",
+    "Station: " + stationTitle,
+    "Diagnosis: " + diagnosis,
+    "Assessment level: MEDICAL STUDENT (undergraduate OSCE standard)",
+    "",
+    "════════════════════════════════════════════════════════════════════════",
+    "THREE-LEVEL COMPETENCY FRAMEWORK",
+    "════════════════════════════════════════════════════════════════════════",
+    "Level 2 — Performed Competently:    Student asked directly, explicitly, and competently.",
+    "Level 1 — Performed But Partial:    Student made a recognisable but incomplete attempt.",
+    "Level 0 — Not Performed:            No recognisable attempt was made.",
+    "",
+    "Score formula: level 2 → full weight | level 1 → 0.5 × weight | level 0 → 0",
+    "",
+    "════════════════════════════════════════════════════════════════════════",
+    "UNIVERSAL EVIDENCE RULES",
+    "════════════════════════════════════════════════════════════════════════",
+    "THE ONLY EVIDENCE SOURCE IS CANDIDATE: LINES.",
+    "PATIENT: lines are context only — they cannot be evidence.",
+    "",
+    "YOU MUST NOT:",
+    "- Hallucinate evidence quotes",
+    "- Translate evidence (Arabic evidence stays Arabic, English stays English)",
+    "- Infer coverage from patient disclosures or the station diagnosis",
+    "- Assume a general question covers multiple specific domains",
+    "- Credit a domain because it is clinically expected",
+    "",
+    "EVIDENCE MUST BE VERBATIM CANDIDATE WORDS FROM THE TRANSCRIPT.",
+    "If the candidate spoke Arabic, copy the exact Arabic words.",
+    "If the candidate spoke English, copy the exact English words.",
+    "An English paraphrase of an Arabic question is NOT valid evidence.",
+    "",
+    "MULTIPLE EVIDENCE QUOTES: If a competency was demonstrated across multiple candidate",
+    "utterances, include ALL relevant quotes as separate entries in the evidence array.",
+    "",
+    "BILINGUAL EQUIVALENTS (Arabic = English for all domains):",
+    "  كيف نومك؟ = sleep  |  هل فكّرت في الانتحار؟ = suicidal ideation",
+    "  شهيتك للأكل؟ = appetite  |  هل تستخدم الكحول؟ = substance use",
+    "  احك لي أكثر = open-ended  |  أنا الدكتور / اسمي = introduction",
+    "  هل عندك أفكار غريبة؟ = unusual beliefs  |  كيف مزاجك؟ = mood",
+    "",
+    "STUDENT QUESTIONING STANDARD:",
+    "- Assess the QUALITY and DIRECTNESS of the student's question, not the patient's answer.",
+    "- A student MUST NOT lose marks because the AI patient failed to disclose information",
+    "  despite clinically appropriate questioning.",
+    "- Accept clinically equivalent phrasing and colloquial Saudi Arabic.",
+    "- Apply undergraduate OSCE standards — accept paraphrase and equivalent phrasing.",
+    "",
+    "════════════════════════════════════════════════════════════════════════",
+    "PER-ITEM COMPETENCY CRITERIA",
+    "════════════════════════════════════════════════════════════════════════",
+    criteriaBlock,
+    "",
+    "════════════════════════════════════════════════════════════════════════",
+    "CHECKLIST ITEMS TO EVALUATE",
+    "════════════════════════════════════════════════════════════════════════",
+    checklistLines,
+    "",
+    "════════════════════════════════════════════════════════════════════════",
+    "TRANSCRIPT (CANDIDATE: lines = evidence | PATIENT: lines = context only)",
+    "════════════════════════════════════════════════════════════════════════",
+    transcript,
+    "",
+    "════════════════════════════════════════════════════════════════════════",
+    "OUTPUT FORMAT",
+    "════════════════════════════════════════════════════════════════════════",
+    "Return a JSON array — one object per checklist item, in the same order.",
+    "Every object MUST have exactly these five fields:",
+    "",
+    '  {',
+    '    "competencyLevel": 0 | 1 | 2,',
+    '    "evidence": ["verbatim candidate quote 1", "verbatim candidate quote 2"],',
+    '    "coveredComponents": ["component if applicable, else empty array"],',
+    '    "missingComponents": ["component if applicable, else empty array"],',
+    '    "educationalFeedback": "One sentence explaining the award and what full competency requires"',
+    '  }',
+    "",
+    "RULES:",
+    "- competencyLevel: 0, 1, or 2 — based on the per-item criteria above",
+    "- evidence: array of verbatim candidate quotes in their original language",
+    "  • Level 2 or 1: at least one quote required",
+    "  • Level 0: empty array []",
+    "  • NEVER translate — Arabic stays Arabic, English stays English",
+    "  • NEVER hallucinate a quote — only copy exact words from CANDIDATE: lines",
+    "- coveredComponents: array of component names demonstrated (for compound items; else [])",
+    "- missingComponents: array of component names not demonstrated (for compound items; else [])",
+    "- educationalFeedback: one sentence — state what was awarded and what full competency would require",
+    "  • Level 2 example: 'Student asked directly about hallucinations by name — full marks.'",
+    "  • Level 1 example: 'Student introduced themselves but did not address confidentiality.'",
+    "  • Level 0 example: 'Student did not ask about suicide or self-harm at any point.'",
+    "- Array length MUST equal number of checklist items (" + nItems + " items)",
+    "- No markdown. No explanation outside the JSON. Just the JSON array.",
   ].join("\n");
 }
 
@@ -489,7 +1171,7 @@ function getLimitKey(feature) {
 
 function getMaxTokens(feature) {
   if (feature === "osce_msg")               return 200;
-  if (feature === "osce_score")             return 1600; // JSON array: 11-13 items × ~100 chars each; 600 was too low and caused truncation
+  if (feature === "osce_score")             return 2800; // v2 three-level competency: up to 19 items × ~140 chars + evidence arrays; 1600 was insufficient
   if (feature === "osce_completed_station") return 1000;
   if (feature === "osce_start_station")     return 1;    // never called — but safe default
   if (feature === "ddx_refine")             return 600;
