@@ -41,50 +41,92 @@ async function verifyUser(authHeader) {
 
 async function callOpenAI(systemPrompt, messages, maxTokens = 1200, temperature = null) {
   if (!OPENAI_KEY) throw new Error("OPENAI_API_KEY not configured");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    // gpt-6-luna uses max_completion_tokens (not max_tokens).
-    // temperature is omitted entirely — gpt-6-luna only supports the default (1).
-    // Passing temperature:0 returns HTTP 400 "unsupported_value".
-    const payload = {
-      model: MODEL,
-      max_completion_tokens: maxTokens,
-      messages: [{ role: "system", content: systemPrompt }, ...messages],
-    };
-    // Only add temperature if explicitly provided and non-null (for future model flexibility)
-    if (temperature !== null) payload.temperature = temperature;
 
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST", signal: controller.signal,
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENAI_KEY}` },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      // Log the FULL error body so it appears verbatim in Vercel runtime logs.
-      // This surfaces the exact OpenAI error code (model_not_found, insufficient_permissions, etc.)
-      let body = {};
-      let rawBody = "(could not read body)";
-      try { body = await res.json(); rawBody = JSON.stringify(body); } catch (_) {}
-      console.error(
-        "[ai] OpenAI error ——",
-        "status:", res.status,
-        "| model:", MODEL,
-        "| error.type:", body?.error?.type ?? "n/a",
-        "| error.code:", body?.error?.code ?? "n/a",
-        "| error.message:", body?.error?.message ?? "n/a",
-        "| full body:", rawBody.slice(0, 500)
-      );
-      if (res.status === 429 || res.status === 402) throw new Error("QUOTA_EXCEEDED");
-      throw new Error(`OpenAI ${res.status} (${body?.error?.code ?? body?.error?.type ?? "unknown"}): ${body?.error?.message ?? "no message"}`);
+  // gpt-6-luna uses max_completion_tokens (not max_tokens).
+  // temperature is omitted entirely — gpt-6-luna only supports the default (1).
+  // Passing temperature:0 returns HTTP 400 "unsupported_value".
+  const payload = {
+    model: MODEL,
+    max_completion_tokens: maxTokens,
+    messages: [{ role: "system", content: systemPrompt }, ...messages],
+  };
+  if (temperature !== null) payload.temperature = temperature;
+
+  // Retry up to MAX_RETRIES times on empty content (gpt-6-luna occasionally
+  // returns an empty message on the first call — a known transient behaviour).
+  // HTTP errors are NOT retried (except 429 which we surface immediately).
+  const MAX_RETRIES = 2;
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST", signal: controller.signal,
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENAI_KEY}` },
+        body: JSON.stringify(payload),
+      });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        let body = {};
+        let rawBody = "(could not read body)";
+        try { body = await res.json(); rawBody = JSON.stringify(body); } catch (_) {}
+        console.error(
+          "[ai] OpenAI error ——",
+          "attempt:", attempt,
+          "| status:", res.status,
+          "| model:", MODEL,
+          "| error.type:", body?.error?.type ?? "n/a",
+          "| error.code:", body?.error?.code ?? "n/a",
+          "| error.message:", body?.error?.message ?? "n/a",
+          "| full body:", rawBody.slice(0, 500)
+        );
+        if (res.status === 429 || res.status === 402) throw new Error("QUOTA_EXCEEDED");
+        // Other HTTP errors are not retried
+        throw new Error(`OpenAI ${res.status} (${body?.error?.code ?? body?.error?.type ?? "unknown"}): ${body?.error?.message ?? "no message"}`);
+      }
+
+      const data = await res.json();
+      const finishReason = data.choices?.[0]?.finish_reason ?? "unknown";
+      const text = (data.choices?.[0]?.message?.content ?? "").trim();
+
+      if (!text) {
+        // Empty response — log and retry
+        console.warn(
+          "[ai] Empty content from OpenAI —",
+          "attempt:", attempt, "/", MAX_RETRIES,
+          "| model:", MODEL,
+          "| finish_reason:", finishReason,
+          "| usage:", JSON.stringify(data.usage ?? {})
+        );
+        lastError = new Error("Empty response from AI model");
+        if (attempt < MAX_RETRIES) {
+          // Brief pause before retry (avoid hammering)
+          await new Promise(r => setTimeout(r, 600 * attempt));
+          continue;
+        }
+        throw lastError;
+      }
+
+      if (attempt > 1) {
+        console.log("[ai] OpenAI OK after retry —", "attempt:", attempt, "| model:", MODEL, "| chars:", text.length);
+      } else {
+        console.log("[ai] OpenAI OK — model:", MODEL, "| finish_reason:", finishReason, "| chars:", text.length);
+      }
+      return text;
+
+    } catch (e) {
+      clearTimeout(timer);
+      // AbortError and permanent errors propagate immediately (no retry)
+      if (e.name === "AbortError" || e.message === "QUOTA_EXCEEDED") throw e;
+      // For non-empty-content errors on HTTP-ok responses, don't retry
+      if (!e.message.startsWith("Empty response")) throw e;
+      lastError = e;
     }
-    const data = await res.json();
-    const text = data.choices?.[0]?.message?.content ?? "";
-    console.log("[ai] OpenAI OK — model:", MODEL, "| response chars:", text.length);
-    return text;
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastError ?? new Error("AI model returned no content after retries");
 }
 
 // ── Suggested questions for missed domains ────────────────────────────────────
@@ -319,6 +361,13 @@ function getSystemPrompt(feature, meta) {
     ].join("\n");
   }
 
+  if (feature === "osce_start_station") {
+    // This feature only does a limit check + charge — it never calls OpenAI.
+    // Returning an empty string here satisfies the type contract; the handler
+    // short-circuits before reaching callOpenAI for this feature.
+    return "";
+  }
+
   if (feature === "osce_completed_station") {
     return "You are a senior psychiatry OSCE examiner.\n" +
            (m.persona ?? "Provide structured JSON feedback only.");
@@ -398,8 +447,12 @@ function getSystemPrompt(feature, meta) {
 }
 
 function getLimitKey(feature) {
+  // osce_start_station: counted against the station limit (charged at station START)
+  // osce_completed_station: NEVER counted — feedback is free once a station is started
+  // osce_msg / osce_score: unlimited
   if (feature === "osce_msg" || feature === "osce_score") return null;
-  if (feature === "osce_completed_station") return "osce_completed_station";
+  if (feature === "osce_completed_station") return null;          // free — already charged at start
+  if (feature === "osce_start_station")     return "osce_start_station"; // gate & charge here
   if (feature === "ddx_refine") return "ddx";
   return feature;
 }
@@ -408,6 +461,7 @@ function getMaxTokens(feature) {
   if (feature === "osce_msg")               return 200;
   if (feature === "osce_score")             return 600;  // {covered,evidence} objects for all items
   if (feature === "osce_completed_station") return 1000;
+  if (feature === "osce_start_station")     return 1;    // never called — but safe default
   if (feature === "ddx_refine")             return 600;
   return 1400;
 }
@@ -449,14 +503,17 @@ export default async function handler(req, res) {
 
   if (!feature) return res.status(400).json({ error: "feature is required" });
 
-  const validFeatures = ["osce_msg","osce_completed_station","osce_score","ddx","ddx_refine","mcq","mse"];
+  // osce_start_station: check + charge limit at station START; no AI call needed
+  // osce_completed_station: feedback generation — always free (counter was charged at start)
+  const validFeatures = ["osce_msg","osce_start_station","osce_completed_station","osce_score","ddx","ddx_refine","mcq","mse"];
   if (!validFeatures.includes(feature)) return res.status(400).json({ error: "Unknown feature: " + feature });
 
   const cleanMessages = sanitiseMessages(messages);
   const cleanMeta     = (meta && typeof meta === "object") ? meta : {};
 
-  if (feature === "osce_msg") console.log("[osce_msg] lang:", cleanMeta.lang ?? "en", "| patient:", cleanMeta.patientName, "| level:", cleanMeta.trainingLevel);
-  if (feature === "osce_score") console.log("[osce_score] level:", cleanMeta.trainingLevel, "| checklist items:", Array.isArray(cleanMeta.checklist) ? cleanMeta.checklist.length : 0);
+  if (feature === "osce_msg")           console.log("[osce_msg] lang:", cleanMeta.lang ?? "en", "| patient:", cleanMeta.patientName, "| level:", cleanMeta.trainingLevel);
+  if (feature === "osce_score")         console.log("[osce_score] level:", cleanMeta.trainingLevel, "| checklist items:", Array.isArray(cleanMeta.checklist) ? cleanMeta.checklist.length : 0);
+  if (feature === "osce_start_station") console.log("[osce_start_station] station:", cleanMeta.stationTitle ?? "unknown", "| user:", userId);
 
   const limitKey = getLimitKey(feature);
   let usage = { allowed: true, used: 0, limit: null, remaining: null };
@@ -466,7 +523,20 @@ export default async function handler(req, res) {
     if (!usage.allowed) return res.status(429).json({ error: "You have reached today's AI practice limit. Please try again tomorrow.", code: "DAILY_LIMIT_REACHED", used: usage.used, limit: usage.limit, remaining: 0 });
   }
 
-  if (checkOnly) return res.status(200).json({ allowed: usage.allowed, used: usage.used, limit: usage.limit, remaining: usage.remaining });
+  if (checkOnly) return res.status(200).json({ allowed: usage.allowed, used: usage.used, limit: usage.limit, remaining: usage.remaining, adminBypass: usage.adminBypass ?? false });
+
+  // osce_start_station: charge the counter NOW and return — no AI call.
+  // The frontend receives { charged: true, remaining } to confirm the slot was consumed.
+  if (feature === "osce_start_station") {
+    if (limitKey) {
+      try { await incrementUsage(userId, limitKey); }
+      catch (e) { console.error("[ai] osce_start_station increment error:", e.message); }
+    }
+    const newUsed      = (usage.used ?? 0) + 1;
+    const newRemaining = usage.limit !== null ? Math.max(0, usage.limit - newUsed) : null;
+    console.log("[ai] osce_start_station charged — user:", userId, "| used:", newUsed, "/", usage.limit ?? "∞", "| adminBypass:", usage.adminBypass ?? false);
+    return res.status(200).json({ charged: true, used: newUsed, limit: usage.limit, remaining: newRemaining, adminBypass: usage.adminBypass ?? false });
+  }
 
   let systemPrompt;
   try {

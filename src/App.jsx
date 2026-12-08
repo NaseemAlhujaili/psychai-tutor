@@ -2128,8 +2128,9 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   const [readingTimer, setReadingTimer] = useState(120); // display-only countdown
   const readingTimerRef = useRef(null);  // setInterval id — source of truth for "is timer running"
   const startStationRef = useRef(null);  // always holds the latest startStation closure
-  const [remaining, setRemaining]   = useState(null); // daily limit remaining
-  const [limitError, setLimitError] = useState("");
+  const [remaining, setRemaining]       = useState(null);  // daily limit remaining
+  const [limitError, setLimitError]     = useState("");
+  const [feedbackRetryable, setFeedbackRetryable] = useState(false); // true when feedback failed and can be retried for free
   const [listening, setListening]       = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(true);
   const [voiceError, setVoiceError]         = useState("");
@@ -2557,12 +2558,52 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
     console.log("[station] startStation() called — view:", view, "user:", !!user, "station:", station?.title);
     if (!user) { setLimitError("Please log in to use AI features."); return; }
 
-    // ── TRANSITION FIRST — unconditional, before any async work ──────────────
-    // setView("active") must happen immediately so the reading screen unmounts
-    // and the active chat screen mounts. The AI greeting fills in asynchronously.
+    // ── Limit check + charge BEFORE transitioning to the active view ─────────
+    // We get the session first (needed for the auth header), then call
+    // osce_start_station which atomically checks the limit AND increments the
+    // counter.  If the limit is reached we block here on the briefing/list screen
+    // so the student never enters a station they cannot receive feedback for.
+    let session = null;
+    try {
+      const { data } = await supabase.auth.getSession();
+      session = data?.session ?? null;
+    } catch (e) {
+      console.error("[station] getSession failed:", e.message);
+    }
+
+    if (session) {
+      try {
+        const startRes = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + session.access_token },
+          body: JSON.stringify({
+            feature: "osce_start_station",
+            messages: [],
+            meta: { stationTitle: station?.title ?? "unknown" },
+          }),
+        });
+        const startData = await startRes.json();
+        console.log("[station] osce_start_station status:", startRes.status, "| remaining:", startData.remaining, "| adminBypass:", startData.adminBypass);
+
+        if (startRes.status === 429) {
+          // Limit reached — block here, do not start the station
+          setLimitError(startData.error || "You have reached today's OSCE station limit (3 stations). Your limit resets at midnight UTC. Please try again tomorrow.");
+          return;
+        }
+        // Success — slot consumed; track remaining for the UI badge
+        if (startData.remaining !== undefined) setRemaining(startData.remaining);
+      } catch (e) {
+        // Network error on limit check — allow station to start (fail open)
+        console.warn("[station] osce_start_station failed (failing open):", e.message);
+      }
+    }
+
+    // ── TRANSITION — happens only after limit is confirmed OK ─────────────────
+    // setView("active") must happen here so the reading screen unmounts and the
+    // active chat screen mounts. The AI greeting fills in asynchronously.
     const stationSeconds = trainingLevel === "trainee" ? 600 : station.duration * 60;
-    console.log("[station] Setting view=active immediately, stationSeconds:", stationSeconds);
-    clearInterval(readingTimerRef.current);  // belt-and-suspenders: stop reading timer
+    console.log("[station] Setting view=active, stationSeconds:", stationSeconds);
+    clearInterval(readingTimerRef.current);  // stop reading timer
     readingTimerRef.current = null;
     setView("active");
     setTimer(stationSeconds);
@@ -2570,35 +2611,13 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
     setLoading(true);
     setLimitError("");
 
-    // ── Async work happens AFTER the view has transitioned ────────────────────
-    let session = null;
-    try {
-      const { data } = await supabase.auth.getSession();
-      session = data?.session ?? null;
-      console.log("[station] Session obtained:", !!session);
-    } catch (e) {
-      console.error("[station] getSession failed:", e.message);
-    }
-
-    // Usage-limit check (non-blocking — allow start even if this fails)
-    try {
-      if (session) {
-        const limitRes = await fetch("/api/ai", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + session.access_token },
-          body: JSON.stringify({ feature: "osce_completed_station", checkOnly: true, messages: [], meta: {} }),
-        });
-        const limitData = await limitRes.json();
-        console.log("[station] Limit check status:", limitRes.status, "remaining:", limitData.remaining);
-        if (limitRes.status === 429) {
-          setLimitError(limitData.error || "You have reached today's OSCE station limit. Please try again tomorrow.");
-          // Do NOT return — station is already active, show the error as a warning
-        } else if (limitData.remaining !== undefined) {
-          setRemaining(limitData.remaining);
-        }
-      }
-    } catch (e) {
-      console.warn("[station] Limit check failed (non-blocking):", e.message);
+    // Session was obtained above (before the view transition). Re-fetch only if
+    // that earlier attempt failed (session will be null in that case).
+    if (!session) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        session = data?.session ?? null;
+      } catch (e) { /* non-blocking */ }
     }
 
     // Opening patient message — NOT counted against station limit
@@ -2753,7 +2772,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
     try {
       // Run examiner AI feedback and semantic checklist scoring in parallel
       const [examinerResult, semanticScoring] = await Promise.all([
-        // osce_completed_station is charged once per station completion (not per message)
+        // osce_completed_station: feedback is FREE — the counter was charged at station start
         askAI(
           "osce_completed_station",
           [{ role: "user", content: feedbackPrompt }],
@@ -2817,16 +2836,24 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           });
       }
     } catch (err) {
+      // Classify the error for the UI — feedback errors are always retryable for free
+      // since the station counter was already charged at start.
       if (err.code === "DAILY_LIMIT_REACHED") {
-        setFeedback({ error: "You have reached today's OSCE station limit. Your consultation has been saved but AI feedback is unavailable until tomorrow.", scoring: keywordScoring });
+        // Shouldn't happen (feedback is free), but handle defensively
+        setFeedback({ error: err.message || "Daily limit reached.", scoring: keywordScoring, errorCode: "DAILY_LIMIT_REACHED" });
+      } else if (err.name === "AbortError" || err.code === "TIMEOUT") {
+        setFeedback({ error: "The feedback request timed out. Tap 'Retry Feedback' to try again.", scoring: keywordScoring, errorCode: "TIMEOUT" });
+      } else if (err.code === "QUOTA_EXCEEDED") {
+        setFeedback({ error: "AI service temporarily unavailable. Tap 'Retry Feedback' in a moment.", scoring: keywordScoring, errorCode: "QUOTA_EXCEEDED" });
       } else {
-        setFeedback({ error: err.message, scoring: keywordScoring });
+        setFeedback({ error: "AI feedback could not be generated. Tap 'Retry Feedback' to try again.", scoring: keywordScoring, errorCode: "AI_ERROR", errorDetail: err.message });
       }
+      setFeedbackRetryable(true);
     }
     setFbLoading(false);
   }
 
-  function resetStation() { setView("list"); setStation(null); setMessages([]); setFeedback(null); setInput(""); setRunning(false); setLimitError(""); setRemaining(null); }
+  function resetStation() { setView("list"); setStation(null); setMessages([]); setFeedback(null); setFeedbackRetryable(false); setInput(""); setRunning(false); setLimitError(""); setRemaining(null); }
 
   const categories = ["All", ...new Set(OSCE_STATIONS.map(s => s.category))];
   const visibleStations = filterCat === "All" ? OSCE_STATIONS : OSCE_STATIONS.filter(s => s.category === filterCat);
@@ -2854,7 +2881,12 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
       <div className="fade-in">
         <div style={{ display: "flex", gap: 8, marginBottom: "1.25rem", flexWrap: "wrap", alignItems: "center" }}>
           <button onClick={resetStation} style={{ ...S.btn("outline"), fontSize: 13 }}>← All Stations</button>
-          <button onClick={() => { unlockAudio(); setView("active"); setMessages([]); setFeedback(null); startStation(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔄 Retry Station</button>
+          {/* Retry Feedback: re-runs feedback only — does NOT re-charge the station counter */}
+        {feedbackRetryable && (
+          <button onClick={() => { setFeedback(null); setFeedbackRetryable(false); endAndGetFeedback(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔁 Retry Feedback</button>
+        )}
+        {/* Retry Station: starts a NEW station attempt — WILL charge the station counter */}
+        <button onClick={() => { unlockAudio(); setFeedback(null); setFeedbackRetryable(false); setMessages([]); startStation(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔄 New Attempt</button>
         </div>
 
         {/* Header */}
@@ -3157,12 +3189,30 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           </>
         )}
 
-        {feedback?.error && (
-          <div style={{ ...S.card, background: "#FEF2F2" }}>
-            <div style={{ fontWeight: 700, color: "#DC2626", marginBottom: 6 }}>Feedback parsing error</div>
-            <div style={{ fontSize: 13, color: "#334155", whiteSpace: "pre-wrap" }}>{feedback.error}</div>
-          </div>
-        )}
+        {feedback?.error && (() => {
+          const code = feedback.errorCode;
+          const isLimit   = code === "DAILY_LIMIT_REACHED";
+          const isTimeout = code === "TIMEOUT";
+          const isQuota   = code === "QUOTA_EXCEEDED";
+          const label = isLimit   ? "Daily station limit reached"
+                      : isTimeout ? "Connection timed out"
+                      : isQuota   ? "AI service temporarily unavailable"
+                      : "AI feedback unavailable";
+          const bg    = isLimit ? "#FFF7ED" : "#FEF2F2";
+          const col   = isLimit ? "#B45309" : "#DC2626";
+          return (
+            <div style={{ ...S.card, background: bg }}>
+              <div style={{ fontWeight: 700, color: col, marginBottom: 6 }}>{label}</div>
+              <div style={{ fontSize: 13, color: "#334155", whiteSpace: "pre-wrap" }}>{feedback.error}</div>
+              {feedbackRetryable && (
+                <button onClick={() => { setFeedback(null); setFeedbackRetryable(false); endAndGetFeedback(); }}
+                  style={{ ...S.btn(), marginTop: 10, fontSize: 13, padding: "7px 18px" }}>
+                  🔁 Retry Feedback
+                </button>
+              )}
+            </div>
+          );
+        })()}
       </div>
     );
   }
