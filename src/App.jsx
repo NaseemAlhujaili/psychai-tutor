@@ -1977,59 +1977,51 @@ function getSuggestedQuestion(itemText) {
   return null;
 }
 
-// Returns true if the string contains Arabic script characters
-function containsArabic(str) {
-  return /[؀-ۿ]/.test(str);
+// Normalise Arabic text for evidence matching:
+// 1. Strip tashkeel (diacritics: fatha, kasra, damma, sukun, shadda, tanwin, etc.)
+//    so كيفَ matches كيف, and مُحَمَّدٌ matches محمد.
+// 2. Lowercase (no-op for Arabic, harmless for mixed text).
+// This keeps verification strict — we still require the actual Arabic words to appear
+// in the student's message — while tolerating minor diacritic differences between
+// what the student typed and what the AI quoted back.
+function normaliseForMatch(str) {
+  // Strip Arabic tashkeel (diacritics: U+0610-061A, U+064B-065F, U+0670) so that
+  // كيفَ matches كيف, and strip tatweel U+0640. Lowercase for English.
+  return str
+    .replace(/[ؐ-ًؚ-ٰٟ]/g, "")
+    .replace(/ـ/g, "")
+    .toLowerCase()
+    .trim();
 }
 
-// Returns true if the string is entirely ASCII (Latin letters, digits, punctuation)
-function isAsciiOnly(str) {
-  return /^[\x00-\x7F]*$/.test(str);
-}
-
-// Central evidence verifier — used by BOTH student and trainee modes
+// Central evidence verifier — used by BOTH student and trainee modes.
 //
-// Cross-language policy (Arabic OSCE consultations):
-//   The AI evaluator reads Arabic CANDIDATE messages and returns evidence quotes in English
-//   (e.g. it correctly identifies كيف نومك؟ but returns "How is your sleep?" as evidence).
-//   An exact substring match against the Arabic source will always fail in that case, so
-//   instead of treating it as a hallucination we trust the AI when:
-//     - The evidence string is ASCII-only (English paraphrase), AND
-//     - At least one candidate message contains Arabic script
-//   In that cross-language situation we accept the AI's claim and return the message index
-//   of the first candidate message that contains Arabic script (the best proxy we have).
-//   This avoids mass false-negatives that crushed Arabic-language OSCE scores.
+// Policy: the AI evaluator is instructed to quote evidence verbatim in the student's
+// original language (Arabic or English). We verify by searching for the normalised
+// evidence string as a substring of each candidate message (also normalised).
 //
-//   Note: we do NOT relax verification for English consultations — exact matching still
-//   applies whenever both the evidence and the candidate messages share the same script.
+// If the evaluator violates the instruction and returns a translation/paraphrase instead
+// of a verbatim quote, verification fails and the item is treated as unverified.
+// This preserves assessment validity — a correctly identified item still needs a
+// traceable quote in the student's own words.
+//
+// Arabic diacritics (tashkeel) are stripped before matching so that minor differences
+// in vowel marks between the student's typed text and the AI's quoted evidence do not
+// cause spurious verification failures.
 function verifyEvidence(rawEvidence, candidateMessages) {
   if (!rawEvidence || rawEvidence === "not asked" || rawEvidence === "n/a") {
     return { verified: false, msgIdx: null };
   }
-  const evidenceLower = rawEvidence.toLowerCase().trim();
+  const evidenceNorm = normaliseForMatch(rawEvidence);
   // Require at least 4 chars to prevent single-word false matches
-  if (evidenceLower.length < 4) return { verified: false, msgIdx: null };
+  if (evidenceNorm.length < 4) return { verified: false, msgIdx: null };
 
-  // --- Attempt 1: exact substring match (works for English ↔ English) ---
   for (let j = 0; j < candidateMessages.length; j++) {
-    if (candidateMessages[j].content.toLowerCase().includes(evidenceLower)) {
+    const msgNorm = normaliseForMatch(candidateMessages[j].content);
+    if (msgNorm.includes(evidenceNorm)) {
       return { verified: true, msgIdx: candidateMessages[j].idx };
     }
   }
-
-  // --- Attempt 2: cross-language trust (English evidence, Arabic source messages) ---
-  // If the AI returned an English paraphrase of an Arabic question, substring match will
-  // always fail. Trust the AI's claim rather than penalise the student for speaking Arabic.
-  if (isAsciiOnly(rawEvidence)) {
-    for (let j = 0; j < candidateMessages.length; j++) {
-      if (containsArabic(candidateMessages[j].content)) {
-        // The session is Arabic — trust the AI's reading of the transcript.
-        // Return the first Arabic candidate message as the best available anchor.
-        return { verified: true, msgIdx: candidateMessages[j].idx };
-      }
-    }
-  }
-
   return { verified: false, msgIdx: null };
 }
 
@@ -2057,30 +2049,52 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
       ? (TRAINEE_CHECKLISTS[station.category] ?? station.missedQuestionPenalties)
       : station.missedQuestionPenalties;
 
-    const result = await askAI(
-      "osce_score",
-      [{ role: "user", content: "Evaluate this transcript." }],
-      {
-        stationTitle:  station.title,
-        diagnosis:     station.diagnosis,
-        checklist:     expectedChecklist,
-        transcript,
-        trainingLevel: trainingLevel ?? "student",
-      },
-      session
-    );
+    const scoringMeta = {
+      stationTitle:  station.title,
+      diagnosis:     station.diagnosis,
+      checklist:     expectedChecklist,
+      transcript,
+      trainingLevel: trainingLevel ?? "student",
+    };
 
-    const rawOutput = result.text || "";
-    console.log("[osce_score] raw output (" + rawOutput.length + " chars):", rawOutput.slice(0, 400));
+    // Helper: call the evaluator and parse — returns {parsed, rawOutput} or null on hard failure
+    async function callEvaluator(attempt) {
+      const result = await askAI(
+        "osce_score",
+        [{ role: "user", content: "Evaluate this transcript." }],
+        scoringMeta,
+        session
+      );
+      const rawOutput = result.text || "";
+      console.log("[osce_score] attempt " + attempt + " raw output (" + rawOutput.length + " chars):", rawOutput.slice(0, 400));
+      const parsed = safeParseJSON(rawOutput);
+      return { parsed, rawOutput };
+    }
+
+    // Attempt 1
+    let { parsed, rawOutput } = await callEvaluator(1);
     console.log("[osce_score] candidate messages:", candidateMessages.length, "| transcript chars:", transcript.length);
 
-    const parsed = safeParseJSON(rawOutput);
+    // Validate — if the JSON is not an array or has the wrong number of items, retry once.
+    // A length mismatch usually means the response was truncated mid-array despite the
+    // raised token limit; a single retry resolves this in the vast majority of cases.
+    if (!Array.isArray(parsed) || parsed.length !== expectedChecklist.length) {
+      console.warn(
+        "[osce_score] Attempt 1 invalid — got",
+        Array.isArray(parsed) ? parsed.length + " items" : "non-array",
+        "expected", expectedChecklist.length, "— retrying once"
+      );
+      const retry = await callEvaluator(2);
+      parsed    = retry.parsed;
+      rawOutput = retry.rawOutput;
+    }
+
     if (!Array.isArray(parsed)) {
-      console.error("[osce_score] Not an array. Raw:", rawOutput.slice(0, 300));
+      console.error("[osce_score] Not an array after retry. Raw:", rawOutput.slice(0, 300));
       return null;
     }
     if (parsed.length !== expectedChecklist.length) {
-      console.error("[osce_score] Length mismatch: got", parsed.length, "expected", expectedChecklist.length);
+      console.error("[osce_score] Length mismatch after retry: got", parsed.length, "expected", expectedChecklist.length);
       return null;
     }
 
