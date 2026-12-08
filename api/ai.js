@@ -9,15 +9,17 @@ const SUPABASE_URL  = process.env.SUPABASE_URL;
 const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY;
 
 // ── Model ─────────────────────────────────────────────────────────────────────
-// Temporarily restored to gpt-4o-mini (Dec 2026) to isolate API key/access issues.
-// gpt-6-luna is a valid model (released Sep 22 2026) but the OPENAI_API_KEY in Vercel
-// may not yet have access — older keys sometimes return 401 "insufficient permissions"
-// or 404 "model not found" on newer models. Once the key is verified or regenerated,
-// switch MODEL back to "gpt-6-luna" and change max_completion_tokens → max_tokens below.
+// Migrated to gpt-6-luna (Dec 8 2026). Model confirmed accessible via /api/model-check.
+// Root cause of previous failure: temperature:0 is not supported — gpt-6-luna only
+// accepts the default (temperature:1). Fixed by omitting temperature for this model.
 //
-// NOTE: gpt-4o-mini shutdown date is Jan 14 2027. Must migrate before then.
-// Replacement: gpt-6-luna ($0.10/$0.50 per 1M — cheaper, 1.05M context)
-const MODEL         = "gpt-4o-mini";
+// gpt-6-luna parameter differences vs gpt-4o-mini:
+//   max_tokens → max_completion_tokens
+//   temperature must be omitted (defaults to 1; 0 returns HTTP 400 unsupported_value)
+//
+// gpt-4o-mini shutdown date: Jan 14 2027 (migration now complete).
+// gpt-6-luna pricing: $0.10/$0.50 per 1M tokens input/output — cheaper than gpt-4o-mini.
+const MODEL         = "gpt-6-luna";
 const TIMEOUT_MS    = 30_000;
 
 async function verifyUser(authHeader) {
@@ -37,17 +39,26 @@ async function verifyUser(authHeader) {
   }
 }
 
-async function callOpenAI(systemPrompt, messages, maxTokens = 1200, temperature = 0.7) {
+async function callOpenAI(systemPrompt, messages, maxTokens = 1200, temperature = null) {
   if (!OPENAI_KEY) throw new Error("OPENAI_API_KEY not configured");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    // gpt-4o-mini uses max_tokens (legacy param).
-    // When switching back to gpt-6-luna, rename to max_completion_tokens.
+    // gpt-6-luna uses max_completion_tokens (not max_tokens).
+    // temperature is omitted entirely — gpt-6-luna only supports the default (1).
+    // Passing temperature:0 returns HTTP 400 "unsupported_value".
+    const payload = {
+      model: MODEL,
+      max_completion_tokens: maxTokens,
+      messages: [{ role: "system", content: systemPrompt }, ...messages],
+    };
+    // Only add temperature if explicitly provided and non-null (for future model flexibility)
+    if (temperature !== null) payload.temperature = temperature;
+
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST", signal: controller.signal,
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENAI_KEY}` },
-      body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, temperature, messages: [{ role: "system", content: systemPrompt }, ...messages] }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
       // Log the FULL error body so it appears verbatim in Vercel runtime logs.
@@ -402,9 +413,16 @@ function getMaxTokens(feature) {
 }
 
 function getTemperature(feature, meta) {
-  if (feature === "osce_msg" && meta?.lang === "ar") return 0.5;
-  if (feature === "osce_score") return 0.2;  // low temperature = more consistent, less hallucination
-  return 0.7;
+  // gpt-6-luna only supports the default temperature (1).
+  // Sending ANY explicit temperature value returns HTTP 400 "unsupported_value".
+  // We always return null to omit the temperature field from the payload.
+  //
+  // Note on scoring consistency: gpt-6-luna uses temperature:1 (default) which
+  // produces slightly more varied scoring than gpt-4o-mini at temperature:0.2.
+  // The structured scoring prompt, explicit evidence rules, and JSON-only output
+  // format are the primary consistency controls — temperature is secondary.
+  void feature; void meta;
+  return null;
 }
 
 function sanitiseMessages(messages) {
