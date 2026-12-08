@@ -2145,6 +2145,32 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   const audioRef       = useRef(null);  // current playing Audio instance
   const ttsLockRef     = useRef(false); // prevents concurrent TTS fetches
   const playedIdsRef   = useRef(new Set()); // message IDs already played this session
+  // audioCtxRef — shared AudioContext created+resumed during the user gesture (Start button).
+  // Browsers block audio.play() after the gesture-trust window expires (~1-2s after click).
+  // By resuming a real AudioContext during the click itself, the browser marks this page as
+  // "user-approved for audio", allowing all subsequent Audio.play() calls to succeed.
+  const audioCtxRef    = useRef(null);
+
+  // unlockAudio — call this synchronously inside any user-gesture handler (button click).
+  // Creates (or resumes) an AudioContext, which signals to the browser that the page has
+  // explicit audio permission. After this, Audio.play() succeeds even from async callbacks.
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AC();
+      }
+      // Resume in case it was auto-suspended (Chrome suspends AudioContext by default)
+      if (audioCtxRef.current.state === "suspended") {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+      console.log("[tts] Audio context unlocked — state:", audioCtxRef.current.state);
+    } catch (e) {
+      console.warn("[tts] unlockAudio failed:", e.message);
+    }
+  }
+
   const chatRef  = useRef(null);
   const timerRef = useRef(null);
   const inputRef = useRef(null);
@@ -2255,7 +2281,13 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       if (cached) {
         const a = new Audio(cached);
         audioRef.current = a;
-        a.play().catch(e => console.warn("[tts] replay error:", e.message));
+        const ctx = audioCtxRef.current;
+        const doReplay = () => a.play().catch(e => console.warn("[tts] replay error:", e.message));
+        if (ctx && ctx.state === "suspended") {
+          ctx.resume().then(doReplay).catch(doReplay);
+        } else {
+          doReplay();
+        }
       }
       return;
     }
@@ -2323,7 +2355,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
             console.warn("[tts] no matching browser voice for lang=" + utter.lang + " — using default");
           }
         }
-        console.log("[tts] 🔇 ElevenLabs unavailable — using browser speechSynthesis | lang=" + utter.lang);
+        console.log("[tts] 🔇 BROWSER FALLBACK — ElevenLabs unavailable — using browser speechSynthesis | lang=" + utter.lang);
         window.speechSynthesis.speak(utter);
       }
 
@@ -2393,7 +2425,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       }
 
       const blob = await res.blob().catch(e => { throw new Error("Blob read failed: " + e.message); });
-      console.log("[tts] ElevenLabs audio blob | size=" + blob.size + " bytes");
+      console.log("[tts] ✅ ElevenLabs audio blob received | size=" + blob.size + " bytes | voice=ElevenLabs (NOT browser fallback)");
       if (blob.size < 100) {
         console.error("[tts] Audio too small — falling back to browser");
         speakWithBrowser(text);
@@ -2405,10 +2437,26 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
 
       const a = new Audio(url);
       audioRef.current = a;
-      a.play().catch(e => {
-        console.warn("[tts] Autoplay blocked:", e.message);
-        setTtsError("Tap the 🔊 button to hear the patient.");
-      });
+
+      // Resume the AudioContext (if present) immediately before play().
+      // This keeps the audio pipeline "warm" across the async gap since the user gesture.
+      const ctx = audioCtxRef.current;
+      const playNow = () => {
+        a.play().catch(e => {
+          console.warn("[tts] Autoplay blocked:", e.message);
+          // Show replay hint only if the Audio object is still the active one
+          if (audioRef.current === a) {
+            setTtsError(isAr
+              ? "انقر 🔊 لسماع المريض"
+              : "Tap 🔊 to hear the patient.");
+          }
+        });
+      };
+      if (ctx && ctx.state === "suspended") {
+        ctx.resume().then(playNow).catch(playNow);
+      } else {
+        playNow();
+      }
 
     } catch (err) {
       console.error("[tts] playPatientAudio error:", err.message);
@@ -2806,7 +2854,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
       <div className="fade-in">
         <div style={{ display: "flex", gap: 8, marginBottom: "1.25rem", flexWrap: "wrap", alignItems: "center" }}>
           <button onClick={resetStation} style={{ ...S.btn("outline"), fontSize: 13 }}>← All Stations</button>
-          <button onClick={() => { setView("active"); setMessages([]); setFeedback(null); startStation(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔄 Retry Station</button>
+          <button onClick={() => { unlockAudio(); setView("active"); setMessages([]); setFeedback(null); startStation(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔄 Retry Station</button>
         </div>
 
         {/* Header */}
@@ -3221,6 +3269,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
             <button onClick={() => setView("briefing")} style={{ ...S.btn("outline") }}>← Back</button>
             <button onClick={() => {
+                unlockAudio(); // must be first — synchronous, inside the gesture
                 console.log("[reading] Start Station Now clicked — phase before:", view);
                 clearInterval(readingTimerRef.current);
                 readingTimerRef.current = null;
@@ -3543,7 +3592,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
 
           <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
             <button onClick={() => setView("list")} style={{ ...S.btn("outline") }}>Cancel</button>
-                <button onClick={startStation} style={{ ...S.btn(), background: station.categoryColor, padding: "10px 28px", fontSize: 15 }}>
+                <button onClick={() => { unlockAudio(); startStation(); }} style={{ ...S.btn(), background: station.categoryColor, padding: "10px 28px", fontSize: 15 }}>
                 ▶ Start Consultation
               </button>
           </div>
