@@ -22,9 +22,11 @@
  *
  * Usage limits:
  *   - Hard cap: MAX_TTS_CHARS (500 chars) per request
- *   - Soft cap: MAX_DAILY_TTS_CALLS per user via Supabase ai_usage table
- *     (uses existing _usageLimit infrastructure, feature key = "tts")
+ *   - Soft cap: 200 TTS calls/day per user via _usageLimit.js (feature key "tts")
+ *     Admin users in ADMIN_USER_IDS are exempt from the daily cap.
  */
+
+import { checkUsage, incrementUsage } from "./_usageLimit.js";
 
 const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY;
 const SUPABASE_URL   = process.env.SUPABASE_URL;
@@ -37,7 +39,8 @@ const SUPABASE_ANON  = process.env.SUPABASE_ANON_KEY;
 const TTS_MODEL    = "eleven_multilingual_v2";
 
 const MAX_TTS_CHARS      = 500;   // hard per-request cap (chars billed by ElevenLabs)
-const MAX_DAILY_TTS_CALLS = 50;   // soft daily cap per user (server-side, via Supabase)
+// Daily TTS cap is now defined in _usageLimit.js DAILY_LIMITS["tts"] = 200
+// Admin users (ADMIN_USER_IDS env var) are exempt from this cap automatically.
 const TIMEOUT_MS         = 20_000;
 
 // ── Voice IDs ─────────────────────────────────────────────────────────────────
@@ -118,62 +121,8 @@ async function verifyUser(authHeader) {
   }
 }
 
-// ── Daily TTS usage check (server-side soft cap) ──────────────────────────────
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-function dbHeaders() {
-  return {
-    "Content-Type":  "application/json",
-    "apikey":        SUPABASE_SERVICE_KEY,
-    "Authorization": "Bearer " + SUPABASE_SERVICE_KEY,
-  };
-}
-
-function todayUTC() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-async function checkAndIncrementTTS(userId) {
-  // If Supabase service key not configured, allow (dev mode)
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
-    console.warn("[tts] No SUPABASE_SERVICE_ROLE_KEY — skipping usage check");
-    return { allowed: true, used: 0 };
-  }
-
-  const today = todayUTC();
-  const feature = "tts";
-
-  // Read current count
-  const readRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/ai_usage?user_id=eq.${userId}&feature=eq.${feature}&usage_date=eq.${today}&select=id,count`,
-    { headers: dbHeaders() }
-  );
-
-  const rows = readRes.ok ? await readRes.json() : [];
-  const used = rows?.[0]?.count ?? 0;
-
-  if (used >= MAX_DAILY_TTS_CALLS) {
-    return { allowed: false, used };
-  }
-
-  // Increment (insert or update)
-  const now = new Date().toISOString();
-  if (rows.length === 0) {
-    await fetch(`${SUPABASE_URL}/rest/v1/ai_usage`, {
-      method: "POST",
-      headers: { ...dbHeaders(), "Prefer": "return=minimal" },
-      body: JSON.stringify({ user_id: userId, feature, usage_date: today, count: 1, created_at: now, updated_at: now }),
-    });
-  } else {
-    await fetch(`${SUPABASE_URL}/rest/v1/ai_usage?id=eq.${rows[0].id}`, {
-      method: "PATCH",
-      headers: { ...dbHeaders(), "Prefer": "return=minimal" },
-      body: JSON.stringify({ count: used + 1, updated_at: now }),
-    });
-  }
-
-  return { allowed: true, used: used + 1 };
-}
+// Daily TTS cap is enforced via _usageLimit.js (feature key "tts").
+// DAILY_LIMITS["tts"] = 200 — admin users (ADMIN_USER_IDS) are exempt.
 
 // ── Sentence-boundary truncation ──────────────────────────────────────────────
 // Trims to a natural break within maxChars, preserving Arabic punctuation.
@@ -236,23 +185,32 @@ export default async function handler(req, res) {
     });
   }
 
-  // 4. Server-side daily usage cap
-  let usageResult;
+  // 4. Server-side daily usage cap (via shared _usageLimit.js)
+  //    Admin users (ADMIN_USER_IDS env var) bypass this check automatically.
+  let usageResult = { allowed: true, used: 0, limit: null, adminBypass: false };
   try {
-    usageResult = await checkAndIncrementTTS(userId);
+    usageResult = await checkUsage(userId, "tts");
   } catch (e) {
-    console.error("[tts] Usage check error (non-fatal):", e.message);
-    usageResult = { allowed: true, used: 0 };  // fail open — don't block on DB error
+    console.error("[tts] Usage check error (non-fatal, failing open):", e.message);
   }
 
   if (!usageResult.allowed) {
-    console.warn("[tts] Daily TTS cap reached for user:", userId, "| used:", usageResult.used);
+    console.warn("[tts] Daily TTS cap reached for user:", userId, "| used:", usageResult.used, "| limit:", usageResult.limit);
     return res.status(429).json({
-      error: `Daily voice limit reached (${MAX_DAILY_TTS_CALLS} per day). Voice will use browser speech instead.`,
+      error: `Daily voice limit reached (${usageResult.limit} per day). Voice will use browser speech instead.`,
       code:  "TTS_QUOTA_EXCEEDED",
       used:  usageResult.used,
-      limit: MAX_DAILY_TTS_CALLS,
+      limit: usageResult.limit,
     });
+  }
+
+  // Increment counter before the ElevenLabs call so a crash mid-request still
+  // counts (prevents unbounded retries consuming quota).
+  try {
+    await incrementUsage(userId, "tts");
+    usageResult = { ...usageResult, used: (usageResult.used ?? 0) + 1 };
+  } catch (e) {
+    console.error("[tts] Usage increment error (non-fatal):", e.message);
   }
 
   // 5. Select voice and settings
@@ -371,7 +329,7 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control",  "no-store");
     // Expose quota info to client for optional display
     res.setHeader("X-TTS-Used",    String(usageResult.used));
-    res.setHeader("X-TTS-Limit",   String(MAX_DAILY_TTS_CALLS));
+    res.setHeader("X-TTS-Limit",   String(usageResult.limit ?? 200));
     return res.status(200).end(audioBuffer);
 
   } catch (err) {

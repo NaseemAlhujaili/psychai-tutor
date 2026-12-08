@@ -15,13 +15,15 @@ const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export const DAILY_LIMITS = {
-  osce_start_station:     3,  // 3 OSCE stations per day (charged at Start, not at feedback)
-  ddx:                    5,  // 5 DDx analyses per day
-  mcq:                    5,  // 5 MCQ generations per day
-  mse:                    5,  // 5 MSE evaluations per day
+  osce_start_station:     3,   // 3 OSCE stations per day (charged at Start, not at feedback)
+  ddx:                    5,   // 5 DDx analyses per day
+  mcq:                    5,   // 5 MCQ generations per day
+  mse:                    5,   // 5 MSE evaluations per day
+  tts:                    200, // 200 ElevenLabs TTS calls per day per user
   // osce_msg is NOT limited — unlimited messages within an active station
   // osce_completed_station is NOT limited — feedback is always free once station started
   // osce_score is NOT limited — semantic scoring is always free
+  // Admin users in ADMIN_USER_IDS bypass ALL of the above limits
 };
 
 function todayUTC() {

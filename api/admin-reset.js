@@ -66,7 +66,7 @@ export default async function handler(req, res) {
   // Allow resetting own counter, or a specified user (admin only)
   const resetFor = targetUserId ?? userId;
 
-  const validFeatures = ["osce_start_station", "ddx", "mcq", "mse"];
+  const validFeatures = ["osce_start_station", "ddx", "mcq", "mse", "tts"];
   if (!validFeatures.includes(feature)) {
     return res.status(400).json({ error: `Unknown feature: ${feature}. Valid: ${validFeatures.join(", ")}` });
   }
