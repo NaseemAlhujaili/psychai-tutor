@@ -58,7 +58,7 @@ const TIMEOUT_MS         = 20_000;
 //   default    → "Brian"     (nPczCjzI2devNBz1zQrb) male, neutral, professional
 //
 // Arabic voices — gender-aware, both added to Dr. Alhujaili's ElevenLabs library Dec 2026:
-//   "Saud"     (i0C58EFvZkI35QNzYnVv) male,   deep formal Saudi delivery
+//   Arabic male (zTcRBBu6y4yOo0AlR0sj) replaced Dec 2026 (prev: Saud i0C58EFvZkI35QNzYnVv)
 //   "Lina"     (XgwA88S7GusfDYlhZ3jt) female, natural Saudi female voice
 //   Auto-selected based on patient.gender (from STATION_AGE_RANGES in App.jsx).
 //
@@ -90,12 +90,12 @@ const ENGLISH_VOICE_SETTINGS = {
 };
 
 // Arabic voices — gender-aware, both added to account library by Dr. Alhujaili Dec 2026
-//   Male:   Saud  (i0C58EFvZkI35QNzYnVv) — deep, formal Saudi male delivery
+//   Male:   (zTcRBBu6y4yOo0AlR0sj) — Arabic male (replaced Dec 2026)
 //   Female: Lina  (XgwA88S7GusfDYlhZ3jt) — natural Saudi female voice
 // Selection is automatic based on the patient's gender (passed as body.gender).
 // Both must be added to your ElevenLabs Voice Library for the API to access them.
 const ARABIC_VOICES = {
-  male:   "i0C58EFvZkI35QNzYnVv",  // Saud — Saudi male, deep, formal
+  male:   "zTcRBBu6y4yOo0AlR0sj",  // New Arabic male voice (Dec 2026)
   female: "XgwA88S7GusfDYlhZ3jt",  // Lina — Saudi female, natural
 };
 const ARABIC_VOICE_SETTINGS = { stability: 0.70, similarity_boost: 0.80, style: 0.10, use_speaker_boost: true };

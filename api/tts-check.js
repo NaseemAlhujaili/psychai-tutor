@@ -13,7 +13,7 @@
 const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY;
 
 const VOICES_TO_CHECK = {
-  "Arabic — Saud (male)":    "i0C58EFvZkI35QNzYnVv",
+  "Arabic — male (new Dec 2026)": "zTcRBBu6y4yOo0AlR0sj",
   "Arabic — Lina (female)":  "XgwA88S7GusfDYlhZ3jt",
   "English — Bill (Psychosis)":    "pqHfZKP75CvOlQylNhV4",
   "English — Sarah (Depression)":  "EXAVITQu4vr4xnSDxMaL",
