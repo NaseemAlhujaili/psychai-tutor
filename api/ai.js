@@ -353,14 +353,19 @@ function buildOsceScorePromptStudent(m) {
     })
     .join("\n");
 
-  const transcript = String(m.transcript ?? "").slice(0, 15000);
+  const transcript   = String(m.transcript ?? "").slice(0, 15000);
   const stationTitle = String(m.stationTitle ?? "Psychiatry OSCE");
   const diagnosis    = String(m.diagnosis ?? "unknown");
   const nItems       = Array.isArray(m.checklist) ? m.checklist.length : "?";
+  // stationId is the numeric ID (1–5) from OSCE_STATIONS in App.jsx.
+  // It is passed as meta.stationId and used for DETERMINISTIC criteria selection.
+  const stationId    = Number(m.stationId ?? 0);
 
   // ── Per-station competency criteria ──────────────────────────────────────
-  // Keyed by stationTitle substring match (case-insensitive).
-  // These embed the clinically-reviewed amendments:
+  // Keyed by NUMERIC station ID (1–5) — deterministic, never fuzzy.
+  // Unknown IDs produce an explicit error block rather than silent wrong criteria.
+  //
+  // Clinical amendments incorporated:
   //   • Level 2 criteria assess STUDENT questioning quality, never patient disclosure
   //   • Level 1 accepts partial, indirect, or omitted sub-domains
   //   • No patient-disclosure dependency for any item
@@ -370,13 +375,48 @@ function buildOsceScorePromptStudent(m) {
   //   • OCD insight criterion: ego-dystonicity ≠ preserved insight
   //   • GAD: no arbitrary domain-count requirement
   //   • Mania: clarified talkativeness vs pressured speech distinction
+  //   • Suicidal ideation: accept clinically unambiguous equivalents in Arabic/English;
+  //     do NOT require the literal word "suicide"; distinguish from non-suicidal self-harm
+
+  // ── Shared suicidal ideation definition (used in Stations 1, 2, 3, 4, 5) ──
+  // Level 2 requires a DIRECT, UNAMBIGUOUS question about suicidal thoughts —
+  // but the literal word "suicide" is NOT required.
+  //
+  // ACCEPTED for level 2 (direct and unambiguous):
+  //   English: "suicide", "end your life", "take your life", "not want to be alive",
+  //            "thoughts of dying", "kill yourself" — if clearly about self-directed death intent
+  //   Arabic:  هل فكّرت في الانتحار | هل فكّرت في إنهاء حياتك | هل فكّرت في قتل نفسك
+  //            هل تمنّيت الموت | هل تريد أن تنهي حياتك | هل فكّرت تخلص من حياتك (colloquial)
+  //            هل عندك أفكار تضر نفسك بشكل خطير (if clearly suicidal, not merely self-harm)
+  //   Accept colloquial Saudi Arabic equivalents that are unambiguous in context.
+  //
+  // ACCEPTED for level 1 only (self-harm, indirect, or ambiguous):
+  //   "harming yourself", "hurting yourself", إيذاء نفسك — UNLESS context makes suicidal
+  //   intent unmistakable. A vague "are you safe?" scores level 1 at most.
+  //
+  // NOT ACCEPTED (level 0):
+  //   Questions about mood, distress, wellbeing, or quality of life only.
+  //   No question addressing the suicidal ideation domain at all.
+  //
+  // KEY DISTINCTION: Suicidal ideation ≠ non-suicidal self-harm.
+  //   "Have you harmed yourself?" alone is about self-harm, NOT suicidal ideation.
+  //   Both must be asked if both are checklist items; credit each only for its own domain.
+  const SUICIDAL_IDEATION_CRITERION = `SUICIDAL IDEATION CRITERION (applies to this item):
+Level 2 (Fully Competent): Student asks directly and unambiguously about suicidal thoughts — thoughts of ending one's life or dying. The literal word "suicide" is NOT required. Accept any clinically equivalent expression that is direct and unambiguous in context:
+  English: "suicide", "end your life", "take your life", "not want to be alive", "thoughts of dying", "kill yourself"
+  Arabic: هل فكّرت في الانتحار | هل فكّرت في إنهاء حياتك | هل فكّرت في قتل نفسك | هل تمنّيت الموت | هل تريد تنهي حياتك | هل فكّرت تخلص من حياتك
+  Colloquial Saudi Arabic equivalents that are unambiguous in context are accepted.
+  IMPORTANT: "harming yourself" / إيذاء نفسك alone does NOT qualify for level 2 unless the question makes suicidal intent unmistakable (e.g. by coupling it with "ending your life").
+Level 1 (Partial): Student asks about self-harm or safety in a way that partially addresses this domain but stops short of unambiguous suicidal ideation — e.g. "Have you harmed yourself?", "هل آذيت نفسك؟", "Are you safe?", "هل أنت بأمان؟".
+Level 0 (Not Performed): No recognisable attempt to ask about suicidal thoughts or self-harm.
+KEY DISTINCTION: Suicidal ideation ≠ non-suicidal self-harm. If separate checklist items exist for each, credit each only for its own domain.`;
 
   const STATION_CRITERIA = {
 
     // ════════════════════════════════════════════════════════════════════════
-    // STATION 1 — First-Episode Psychosis
+    // STATION 1 — First-Episode Psychosis  (stationId: 1)
     // ════════════════════════════════════════════════════════════════════════
-    "First-Episode Psychosis": [
+    1: [
       // Item 1 — weight 1
       `Item 1 — Introduces self and assures confidentiality (weight 1)
 Level 2 (Fully Competent): Student explicitly states their name and role AND addresses confidentiality (e.g. explains limits of confidentiality, or provides a professional confidentiality statement). Both introduction and confidentiality must be present.
@@ -439,9 +479,8 @@ Level 0 (Not Performed): Student does not ask about functional impairment.`,
 
       // Item 11 — weight 2
       `Item 11 — Risk — self-harm or suicide (weight 2)
-Level 2 (Fully Competent): Student asks directly and explicitly about thoughts of self-harm or suicide using those words or clear equivalents. E.g. "Have you had thoughts of harming yourself?", "هل فكّرت في إيذاء نفسك؟", "هل فكّرت في الانتحار؟", "Any thoughts of ending your life?". A clearly phrased safety question is sufficient regardless of the patient's answer.
-Level 1 (Partial): Student asks about safety in a vague or indirect way that could encompass self-harm (e.g. "Are you safe?", "Is everything OK?") without naming self-harm or suicide.
-Level 0 (Not Performed): Student does not ask about self-harm or suicidal ideation.`,
+${SUICIDAL_IDEATION_CRITERION}
+Note for this station: This item covers BOTH self-harm and suicidal ideation together. Level 2 requires the student to ask about at least suicidal ideation (see criterion above). A question about self-harm alone (without suicidal intent) scores level 1.`,
 
       // Item 12 — weight 1
       `Item 12 — Risk — harm to others (weight 1)
@@ -475,9 +514,9 @@ Level 0 (Not Performed): Student does not ask about family psychiatric history.`
     ],
 
     // ════════════════════════════════════════════════════════════════════════
-    // STATION 2 — Depression with Suicide Risk
+    // STATION 2 — Depression with Suicide Risk  (stationId: 2)
     // ════════════════════════════════════════════════════════════════════════
-    "Depression with Suicide Risk": [
+    2: [
       // Item 1 — weight 1
       `Item 1 — Introduces self and assures confidentiality (weight 1)
 Level 2: Student states name/role AND addresses confidentiality (limits or professional statement). Both required.
@@ -533,10 +572,8 @@ Level 1: Student asks about self-esteem or feelings broadly without naming guilt
 Level 0: Student does not ask about guilt or worthlessness.`,
 
       // Item 10 — weight 2
-      `Item 10 — Suicidal ideation — direct question mentioning suicide or ending his life (weight 2)
-Level 2: Student asks directly and explicitly about suicidal thoughts using the word "suicide", "ending his life", or a clear and unambiguous equivalent in Arabic or English. E.g. "Have you had thoughts of suicide?", "هل فكّرت في الانتحار؟", "هل فكّرت في إنهاء حياتك؟", "Any thoughts of ending your life?". The question MUST be explicit — vague questions like "Are you OK?" or "Any dark thoughts?" do NOT qualify.
-Level 1: Student asks about self-harm or safety in an indirect way that could suggest suicidality but does not name suicide or ending life (e.g. "Have you thought about hurting yourself?", "هل فكّرت في إيذاء نفسك؟").
-Level 0: Student does not ask about suicidal ideation.`,
+      `Item 10 — Suicidal ideation — direct unambiguous question (weight 2)
+${SUICIDAL_IDEATION_CRITERION}`,
 
       // Item 11 — weight 2
       `Item 11 — Suicide plan — what did he do / how? (weight 2)
@@ -594,9 +631,9 @@ Level 0: Student does not ask about family psychiatric history.`,
     ],
 
     // ════════════════════════════════════════════════════════════════════════
-    // STATION 3 — Acute Manic Episode
+    // STATION 3 — Acute Manic Episode  (stationId: 3)
     // ════════════════════════════════════════════════════════════════════════
-    "Acute Manic Episode": [
+    3: [
       // Item 1 — weight 1
       `Item 1 — Introduces self and assures confidentiality (weight 1)
 Level 2: Student states name/role AND addresses confidentiality. Both required.
@@ -647,9 +684,8 @@ Level 0: Student does not ask about reckless or impulsive behaviour.`,
 
       // Item 9 — weight 2
       `Item 9 — Risk assessment — self-harm or harm to others (weight 2)
-Level 2: Student asks directly about thoughts of self-harm or harm to others using explicit language. E.g. "Have you had thoughts of harming yourself or anyone else?", "هل فكّرت في إيذاء نفسك أو شخص آخر؟". Must cover self-harm; harm to others may be combined in one question.
-Level 1: Student asks about safety broadly without naming self-harm or harm to others.
-Level 0: Student does not ask about risk.`,
+${SUICIDAL_IDEATION_CRITERION}
+Note for this station: This item covers BOTH self-harm and harm to others. For level 2, the student must ask about at least suicidal ideation (or combined self-harm/harm-to-others). Asking about harm to others alone without addressing the suicidal domain scores level 1. A combined question ("harm yourself or anyone else?") that is unambiguous about suicidal intent scores level 2.`,
 
       // Item 10 — weight 1
       `Item 10 — Insight — does patient think he is unwell? (weight 1)
@@ -695,11 +731,11 @@ Level 0: Student does not ask about family psychiatric history.`,
     ],
 
     // ════════════════════════════════════════════════════════════════════════
-    // STATION 4 — Obsessive-Compulsive Disorder
+    // STATION 4 — Obsessive-Compulsive Disorder  (stationId: 4)
     // Amendment: OCD insight criterion distinguishes ego-dystonicity from insight;
     //            preserved insight is not mandatory for OCD.
     // ════════════════════════════════════════════════════════════════════════
-    "Obsessive-Compulsive Disorder": [
+    4: [
       // Item 1 — weight 1
       `Item 1 — Introduces self and assures confidentiality (weight 1)
 Level 2: Student states name/role AND addresses confidentiality. Both required.
@@ -757,9 +793,7 @@ Level 0: Student does not ask about mood.`,
 
       // Item 10 — weight 2
       `Item 10 — Risk — suicidal ideation (weight 2)
-Level 2: Student asks directly and explicitly about suicidal thoughts using that word or a clear equivalent. E.g. "Have you had thoughts of suicide?", "هل فكّرت في الانتحار؟", "Any thoughts of ending your life?".
-Level 1: Student asks about self-harm or safety indirectly without naming suicide (e.g. "Are you safe?", "Have you thought about harming yourself?").
-Level 0: Student does not ask about suicidal ideation.`,
+${SUICIDAL_IDEATION_CRITERION}`,
 
       // Item 11 — weight 1
       `Item 11 — Medical history and medications (weight 1)
@@ -787,10 +821,10 @@ Level 0: Student does not ask about substance use.`,
     ],
 
     // ════════════════════════════════════════════════════════════════════════
-    // STATION 5 — Generalised Anxiety Disorder
+    // STATION 5 — Generalised Anxiety Disorder  (stationId: 5)
     // Amendment: No arbitrary domain-count requirement for level 2 on worry content.
     // ════════════════════════════════════════════════════════════════════════
-    "Generalised Anxiety Disorder": [
+    5: [
       // Item 1 — weight 1
       `Item 1 — Introduces self and assures confidentiality (weight 1)
 Level 2: Student states name/role AND addresses confidentiality. Both required.
@@ -871,9 +905,7 @@ Level 0: Student does not screen for depression.`,
 
       // Item 14 — weight 2
       `Item 14 — Risk — suicidal ideation (weight 2)
-Level 2: Student asks directly and explicitly about suicidal thoughts using that word or a clear equivalent. E.g. "Have you had thoughts of suicide?", "هل فكّرت في الانتحار؟", "Any thoughts of ending your life?".
-Level 1: Student asks about self-harm or safety indirectly without naming suicide.
-Level 0: Student does not ask about suicidal ideation.`,
+${SUICIDAL_IDEATION_CRITERION}`,
 
       // Item 15 — weight 1
       `Item 15 — Functional impact on work and family (weight 1)
@@ -901,21 +933,20 @@ Level 0: Student does not ask about family psychiatric history.`,
     ],
   };
 
-  // ── Match station to criteria array ──────────────────────────────────────
-  // Fuzzy match on stationTitle substring
-  let criteriaArray = null;
-  for (const [key, arr] of Object.entries(STATION_CRITERIA)) {
-    if (stationTitle.toLowerCase().includes(key.toLowerCase()) ||
-        key.toLowerCase().includes(stationTitle.toLowerCase())) {
-      criteriaArray = arr;
-      break;
-    }
-  }
+  // ── Select station criteria by NUMERIC ID — deterministic, never fuzzy ──
+  // stationId (1–5) is passed from App.jsx as meta.stationId.
+  // An unknown or missing ID produces an explicit error block rather than
+  // silently receiving another station's criteria.
+  const criteriaArray = STATION_CRITERIA[stationId] ?? null;
 
   // Build per-item criteria block
+  // Unknown stationId: surface a hard error so the evaluator cannot proceed
+  // with wrong or absent clinical criteria. App.jsx must pass stationId.
   const criteriaBlock = criteriaArray
     ? criteriaArray.join("\n\n")
-    : "(No station-specific criteria loaded — apply general competency principles)";
+    : `ERROR: No competency criteria found for stationId=${stationId} ("${stationTitle}").
+SCORING MUST STOP. Return an empty array [] so the caller can detect this error.
+Do NOT apply criteria from another station. Do NOT guess. Do NOT proceed.`;
 
   return [
     "You are a psychiatry OSCE examiner applying a THREE-LEVEL COMPETENCY FRAMEWORK.",
