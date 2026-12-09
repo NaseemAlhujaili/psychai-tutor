@@ -2093,9 +2093,11 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
       // ── Appetite / weight ────────────────────────────────────────────────────────
       if (q.includes("appetite") || q.includes("weight")) {
         return Object.assign({}, item, {
-          hint: "Arabic: 'كيف شهيتك؟' | 'هل تأكل زين؟' | 'تغير وزنك؟' | 'هل فقدت شهيتك؟'. " +
-                "English: 'How is your appetite?' | 'Have you noticed any change in your weight?' | 'Are you eating normally?'. " +
-                "Any explicit question about food intake, appetite, or weight change satisfies this item.",
+          hint: "COMPOUND ITEM — both appetite AND weight required for full marks. " +
+                "Arabic: 'كيف شهيتك؟ وهل تغيّر وزنك؟' | 'هل لاحظت تغير في شهيتك أو وزنك؟'. " +
+                "English: 'How is your appetite and has your weight changed?' | 'Have you noticed any change in your appetite or weight?'. " +
+                "Asking about appetite only OR weight only scores partial (½ mark). Both required for full mark.",
+          components: ["Asks about appetite / eating", "Asks about weight change"],
         });
       }
 

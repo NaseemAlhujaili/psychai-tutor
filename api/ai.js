@@ -467,8 +467,9 @@ Level 0 (Not Performed): Student does not ask about sleep.`,
 
       // Item 9 — weight 1
       `Item 9 — Appetite and weight (weight 1)
-Level 2 (Fully Competent): Student asks specifically about appetite, eating, or weight change. E.g. "How is your appetite?", "شهيتك للأكل؟", "هل تغيّر وزنك؟", "Are you eating normally?".
-Level 1 (Partial): Student asks about physical symptoms in a way that could include appetite (e.g. "Any physical complaints?") but does not specifically name appetite or weight.
+COMPOUND ITEM — BOTH components required for Level 2.
+Level 2 (Fully Competent): Student asks about BOTH appetite/eating AND weight change. This may be two separate questions (e.g. "How is your appetite?" AND "Have you lost any weight?") or one combined question that explicitly covers both components (e.g. "Have you noticed any change in your appetite or weight?", "كيف شهيتك؟ وهل تغيّر وزنك؟", "Are you eating normally and has your weight changed?"). Asking about appetite/eating ONLY does NOT satisfy Level 2. Asking about weight ONLY does NOT satisfy Level 2.
+Level 1 (Partial): Student asks about appetite/eating OR weight change, but not both; or asks a general question about physical health that could imply appetite concerns without naming either component specifically (e.g. "Any physical complaints?").
 Level 0 (Not Performed): Student does not ask about appetite or weight.`,
 
       // Item 10 — weight 1
@@ -555,8 +556,9 @@ Level 0: Student does not ask about sleep.`,
 
       // Item 7 — weight 1
       `Item 7 — Appetite and weight loss (weight 1)
-Level 2: Student asks specifically about appetite or weight change. E.g. "How is your appetite?", "شهيتك للأكل؟", "هل تغيّر وزنك؟".
-Level 1: Student asks about physical symptoms broadly without naming appetite or weight.
+COMPOUND ITEM — BOTH components required for Level 2.
+Level 2: Student asks about BOTH appetite/eating AND weight change. This may be two separate questions or one combined question explicitly covering both components (e.g. "How is your appetite and have you noticed any weight change?", "كيف شهيتك؟ وهل تغيّر وزنك؟", "Are you eating well and has your weight been stable?"). Asking about appetite/eating ONLY does NOT satisfy Level 2. Asking about weight ONLY does NOT satisfy Level 2.
+Level 1: Student asks about appetite/eating OR weight change, but not both; or asks about physical symptoms broadly without naming appetite or weight specifically.
 Level 0: Student does not ask about appetite or weight.`,
 
       // Item 8 — weight 1 (Energy is implied in the original checklist, skipped — using Concentration as item 8)
@@ -996,6 +998,18 @@ Do NOT apply criteria from another station. Do NOT guess. Do NOT proceed.`;
     "  despite clinically appropriate questioning.",
     "- Accept clinically equivalent phrasing and colloquial Saudi Arabic.",
     "- Apply undergraduate OSCE standards — accept paraphrase and equivalent phrasing.",
+    "",
+    "════════════════════════════════════════════════════════════════════════",
+    "COMPOUND ITEM VALIDATION RULE",
+    "════════════════════════════════════════════════════════════════════════",
+    "Some checklist items are marked 'COMPOUND ITEM — BOTH components required for Level 2.'",
+    "For every such item:",
+    "- Level 2 requires EVIDENCE for EVERY listed component from CANDIDATE: lines.",
+    "- If only one component is evidenced, award Level 1 regardless of question quality.",
+    "- If no component is evidenced, award Level 0.",
+    "- List covered components in 'coveredComponents' and missing ones in 'missingComponents'.",
+    "- A single question that explicitly names both components satisfies both.",
+    "- A general question that could imply a component does NOT count as evidence for it.",
     "",
     "════════════════════════════════════════════════════════════════════════",
     "PER-ITEM COMPETENCY CRITERIA",
