@@ -1,3 +1,12 @@
+# ⚠ SUPERSEDED — do not use for pass/fail decisions.
+# These manual transcripts are replaced by the automated clinical validation suite
+# (tests/validation/, corpus reviewed in tests/validation/CORPUS_REVIEW.md). Two expectations below were wrong:
+#   • Test 2A expects Level 1 when the patient DENIES a plan. The clinical ruling (and the criteria) is that no
+#     follow-up is required after a denial → Level 2. The suite expects Level 2 (S2-RG-PLAN-DENIED-EN).
+#   • OD-E contradicts the written onset/duration criterion and the ruling that a single
+#     "since when / how long" question earns full credit.
+# Kept unchanged below for the record.
+
 # V2 Competency Framework — Regression Test Transcripts
 # Round 2: Post-clinical-validation fixes
 # Generated: 2026-12-09

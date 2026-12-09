@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinical Validation Suite — PsychAI Tutor (Preview)</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b2430; --mut:#5d6b7c; --line:#dde3ea; --ok:#1a7f4b; --okbg:#e3f5ec; --warn:#9a6700; --warnbg:#fff4d6; --bad:#b42318; --badbg:#fde8e6; --err:#6b21a8; --errbg:#f1e6fb; --acc:#1f4fd8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#10243f; color:#fff; padding:14px 22px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; font-weight:650; }
+  main { max-width:1180px; margin:18px auto; padding:0 16px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  .hidden { display:none !important; }
+  .badge { font-size:12px; padding:2px 9px; border-radius:99px; background:#243b5e; color:#cfe0ff; }
+  .muted { color:var(--mut); }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#fbfcfd; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { font-size:12px; color:var(--mut); }
+  button { font:inherit; padding:8px 14px; border-radius:7px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:#9fb0c6; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); font-weight:600; }
+  button.run { background:var(--ok); color:#fff; border-color:var(--ok); font-weight:700; font-size:15px; padding:10px 20px; }
+  button.danger { color:var(--bad); }
+  label.opt { display:flex; gap:8px; align-items:flex-start; padding:7px 9px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+  label.opt:hover { background:#f3f6fa; }
+  label.opt small { display:block; color:var(--mut); }
+  select, input[type=checkbox], input[type=radio] { font:inherit; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { background:#f1f4f8; font-weight:600; position:sticky; top:0; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .PASS,.match,.accepted { background:var(--okbg); color:var(--ok); }
+  .REVIEW,.review,.contested { background:var(--warnbg); color:var(--warn); }
+  .FAIL,.false_positive,.false_negative { background:var(--badbg); color:var(--bad); }
+  .ERROR { background:var(--errbg); color:var(--err); }
+  .approved { background:#e6edf9; color:#1f4fd8; } .derived { background:#eef0f3; color:#46515f; }
+  .bar { height:10px; background:#e8edf3; border-radius:99px; overflow:hidden; } .bar > i { display:block; height:100%; background:var(--acc); width:0; transition:width .3s; }
+  .scroll { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  details { border:1px solid var(--line); border-radius:8px; margin:6px 0; background:#fff; }
+  details > summary { cursor:pointer; padding:8px 10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  details .body { padding:6px 12px 12px; }
+  .lvl { font-weight:700; } .lvl0{color:#8a96a5} .lvl1{color:var(--warn)} .lvl2{color:var(--ok)}
+  .tx { white-space:pre-wrap; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fafbfc; max-height:260px; overflow:auto; }
+  .tx div { margin:2px 0; } .tx .u { color:#10243f; } .tx .p { color:#5d6b7c; }
+  .note { border-left:4px solid var(--warn); background:var(--warnbg); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .err { border-left:4px solid var(--bad); background:var(--badbg); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .okbox { border-left:4px solid var(--ok); background:var(--okbg); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  code { background:#eef1f5; padding:1px 5px; border-radius:4px; }
+  [dir=auto] { unicode-bidi:plaintext; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PsychAI Tutor — V2 Clinical Validation Suite</h1>
+  <span class="badge" id="envBadge">connecting…</span>
+  <span class="badge" id="whoBadge"></span>
+</header>
+
+<main>
+  <section class="card" id="gate">
+    <h2>Access</h2>
+    <div id="gateMsg" class="muted">Checking your sign-in…</div>
+  </section>
+
+  <section class="card hidden" id="intro">
+    <div class="note">
+      <b>What this does.</b> It replays scripted consultations through the <b>live deployed scoring engine</b> (the same prompt, model and post-processing the app uses)
+      and compares every checklist item with an independent expected competency level. It never edits the rubric or the scoring engine — discrepancies are only reported for your clinical review.
+      It does not use student allowances, create student records, or generate any audio.
+    </div>
+  </section>
+
+  <section class="card hidden" id="setup">
+    <h2>1 · Choose what to run</h2>
+    <div class="grid" id="modes"></div>
+    <div id="modeExtra" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:12px">
+      <label>Repetitions per case
+        <select id="reps">
+          <option value="1">1 (fastest)</option>
+          <option value="2">2</option>
+          <option value="3">3 (measures scoring consistency)</option>
+        </select>
+      </label>
+      <button class="primary" id="btnEstimate">2 · Estimate usage and cost</button>
+    </div>
+    <div id="estimateBox" class="hidden" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="run" id="btnRun" disabled>Run Clinical Validation</button>
+      <span class="muted" id="runHint">Estimate first — the run button unlocks after you have seen the cost.</span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="progress">
+    <h2>Run progress</h2>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="row" style="margin:8px 0">
+      <span id="progText"></span>
+      <button id="btnStop" class="danger">Stop and report what finished</button>
+      <button id="btnResume" class="hidden">Resume</button>
+    </div>
+    <div id="progAlert"></div>
+    <div class="scroll" style="max-height:300px"><table id="liveTable"><thead><tr><th>Case</th><th>Rep</th><th>Status</th><th>Expected</th><th>Actual</th><th>FP</th><th>FN</th><th>Review</th></tr></thead><tbody></tbody></table></div>
+    <div class="muted" style="margin-top:6px" id="usageLive"></div>
+  </section>
+
+  <section class="hidden" id="results"></section>
+</main>
+
+<script>
+"use strict";
+
+/* ═════════════ pure helpers (unit-tested by tests/validation/ui-helpers-test.mjs) ═════════════ */
+// BEGIN PURE
+function readSessionFrom(storage) {
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && /^sb-.+-auth-token$/.test(k)) {
+      try {
+        const v = JSON.parse(storage.getItem(k));
+        const s = v && v.access_token ? v : v && v.currentSession;
+        if (s && s.access_token) return s;
+      } catch (e) { /* ignore */ }
+    }
+  }
+  return null;
+}
+function csvCell(x) { const s = String(x === undefined || x === null ? "" : x); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function reportToCsv(report) {
+  const head = ["run","case","station","lang","tags","status","rep","item","question","weight","expected_level","accepted_also","expectation_status","actual_level","verdict","kind","evidence_verified","evidence_msg","quote","basis"];
+  const rows = [head];
+  for (const c of report.cases) {
+    c.reps.forEach((r, ri) => {
+      for (const it of (r.items || [])) {
+        rows.push([report.meta.runId, c.caseId, c.stationId, c.lang, c.tags.join("|"), r.status, ri + 1, it.n, it.question, it.weight,
+          it.expectedLevel, it.accept.join("|"), it.expectationStatus, it.actualLevel, it.verdict, it.kind || "",
+          it.evidence.verified, it.evidence.msgIdx === null ? "" : it.evidence.msgIdx, (it.evidence.quotes || [])[0] || "", it.basis]);
+      }
+    });
+  }
+  return "﻿" + rows.map(r => r.map(csvCell).join(",")).join("\r\n");
+}
+function measuredProjection(usageTotals, calls, pricing, fullCases, reps) {
+  if (!calls) return null;
+  const p = usageTotals.promptTokens / calls, c = usageTotals.completionTokens / calls;
+  const n = fullCases * reps;
+  const cost = ((p * pricing.input + c * pricing.output) * n) / 1e6;
+  return { promptPerCall: Math.round(p), completionPerCall: Math.round(c), calls: n, costUsd: Math.round(cost * 10000) / 10000 };
+}
+function buildPairs(caseIds, reps) { const out = []; for (let r = 0; r < reps; r++) for (const id of caseIds) out.push({ caseId: id, rep: r }); return out; }
+function usd(x) { return x === null || x === undefined ? "—" : "$" + (x < 1 ? x.toFixed(4) : x.toFixed(2)); }
+function pct(x) { return x === null || x === undefined ? "—" : Math.round(x * 100) + "%"; }
+// END PURE
+
+/* ═════════════ DOM helpers (never use innerHTML with data) ═════════════ */
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") el.className = v; else if (k === "dir") el.setAttribute("dir", v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (v !== false && v !== null && v !== undefined) el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const chip = (text, cls) => h("span", { class: "chip " + (cls || text) }, text);
+const lvl = n => h("span", { class: "lvl lvl" + n }, "L" + n);
+function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+/* ═════════════ API ═════════════ */
+class AuthError extends Error {}
+class RateError extends Error { constructor(m, s) { super(m); this.retryAfterSec = s; } }
+class ApiError extends Error { constructor(m, status, code) { super(m); this.status = status; this.code = code; } }
+
+const state = { info: null, plan: null, mode: "pilot", obs: new Map(), pairs: [], cursor: 0, stop: false, running: false, startedAt: null,
+  usage: { calls: 0, promptTokens: 0, completionTokens: 0 }, report: null, resumeAction: "run" };
+
+async function api(action, payload) {
+  const session = readSessionFrom(window.localStorage);
+  if (!session) throw new AuthError("No PsychAI sign-in found in this browser.");
+  let res;
+  try {
+    res = await fetch("/api/validation-suite", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: JSON.stringify({ action, ...payload }) });
+  } catch (e) { throw new ApiError("Network error: " + e.message, 0, "NETWORK"); }
+  let data = null; try { data = await res.json(); } catch (e) { /* non-JSON */ }
+  if (res.status === 401) throw new AuthError((data && data.error) || "Session expired.");
+  if (res.status === 429) throw new RateError((data && data.error) || "Rate limited", (data && data.retryAfterSec) || 20);
+  if (!res.ok) throw new ApiError((data && data.error) || ("HTTP " + res.status), res.status, data && data.code);
+  return data;
+}
+
+/* ═════════════ start-up ═════════════ */
+async function init() {
+  const msg = $("gateMsg");
+  if (!readSessionFrom(window.localStorage)) {
+    clear(msg);
+    msg.append(h("div", { class: "err" }, "You are not signed in on this browser. Open the PsychAI Tutor app (same address, ", h("code", {}, "/"), "), sign in with your administrator account, then reload this page."));
+    $("envBadge").textContent = "not signed in"; return;
+  }
+  try {
+    const info = await api("whoami", {});
+    state.info = info;
+    $("envBadge").textContent = "deployment: " + info.deployment.vercelEnv + (info.deployment.branch ? " · " + info.deployment.branch : "") + (info.deployment.commit ? " · " + info.deployment.commit : "");
+    $("whoBadge").textContent = "suite v" + info.suiteVersion;
+    clear(msg); msg.append(h("div", { class: "okbox" }, "Authorized administrator confirmed by the server. ", info.cases.length + " validation cases across " + info.stations.length + " stations are loaded."));
+    $("intro").classList.remove("hidden"); $("setup").classList.remove("hidden");
+    buildSetup();
+  } catch (e) {
+    clear(msg);
+    if (e instanceof AuthError) msg.append(h("div", { class: "err" }, "Your sign-in is not valid any more. Open the PsychAI app, sign in again, then reload this page."));
+    else if (e.status === 403) msg.append(h("div", { class: "err" }, "This account is not an authorized validation administrator. Ask the owner to add your user ID to ", h("code", {}, "VALIDATION_ADMIN_USER_IDS"), " (or ", h("code", {}, "ADMIN_USER_IDS"), ") for the Preview environment."));
+    else if (e.status === 404) msg.append(h("div", { class: "err" }, "The validation suite is not available on this deployment. It runs on Preview deployments only."));
+    else msg.append(h("div", { class: "err" }, "Could not reach the validation endpoint: " + e.message));
+    $("envBadge").textContent = "unavailable";
+  }
+}
+
+/* ═════════════ setup panel ═════════════ */
+const MODES = [
+  { id: "pilot", title: "Small pilot (recommended first)", sub: () => state.info.pilotIds.length + " key cases, one per major regression — about the cost of a few student scorings" },
+  { id: "station", title: "One or more stations", sub: () => "All cases for the stations you tick" },
+  { id: "regression", title: "Regression + false-positive probes", sub: () => state.info.cases.filter(c => c.tags.includes("regression") || c.tags.includes("false-positive")).length + " cases targeting every previously found issue" },
+  { id: "full", title: "Full suite", sub: () => state.info.cases.length + " cases · all five stations · English, Arabic, mixed" },
+  { id: "custom", title: "Pick individual cases", sub: () => "Choose exact cases" },
+];
+function buildSetup() {
+  const wrap = $("modes"); clear(wrap);
+  for (const m of MODES) {
+    wrap.append(h("label", { class: "opt" }, h("input", { type: "radio", name: "mode", value: m.id, checked: m.id === state.mode, onchange: () => { state.mode = m.id; renderModeExtra(); invalidatePlan(); } }),
+      h("span", {}, h("b", {}, m.title), h("small", {}, m.sub()))));
+  }
+  $("reps").addEventListener("change", invalidatePlan);
+  $("btnEstimate").addEventListener("click", doEstimate);
+  $("btnRun").addEventListener("click", startRun);
+  $("btnStop").addEventListener("click", () => { state.stop = true; $("progText").textContent += " — stopping after the current batch…"; });
+  $("btnResume").addEventListener("click", () => {
+    $("btnResume").classList.add("hidden"); $("progAlert").textContent = "";
+    if (state.resumeAction === "report") finish(); else runLoop();
+  });
+  window.addEventListener("beforeunload", e => { if (state.running) { e.preventDefault(); e.returnValue = ""; } });
+  renderModeExtra();
+}
+function renderModeExtra() {
+  const box = $("modeExtra"); clear(box);
+  if (state.mode === "station") {
+    for (const s of state.info.stations) {
+      const n = state.info.cases.filter(c => c.stationId === s.id).length;
+      box.append(h("label", { class: "opt", style: "display:inline-flex;margin:0 8px 8px 0" }, h("input", { type: "checkbox", class: "stn", value: s.id, onchange: invalidatePlan }), h("span", {}, "Station " + s.id + " — " + s.category, h("small", {}, n + " cases"))));
+    }
+  } else if (state.mode === "custom") {
+    const list = h("div", { class: "scroll", style: "padding:6px" });
+    for (const s of state.info.stations) {
+      list.append(h("div", { style: "font-weight:700;margin:8px 0 4px" }, "Station " + s.id + " — " + s.category));
+      for (const c of state.info.cases.filter(x => x.stationId === s.id))
+        list.append(h("label", { class: "opt", style: "margin:3px 0" }, h("input", { type: "checkbox", class: "cs", value: c.id, onchange: invalidatePlan }),
+          h("span", {}, h("b", {}, c.id.replace(/^S\d-/, "")), " ", c.pilot ? chip("pilot", "approved") : null, " ", chip(c.lang, "derived"), h("small", { dir: "auto" }, c.desc))));
+    }
+    box.append(list);
+  }
+}
+function currentSelection() {
+  const body = { mode: state.mode, reps: parseInt($("reps").value, 10) };
+  if (state.mode === "station") body.stationIds = [...document.querySelectorAll(".stn:checked")].map(x => Number(x.value));
+  if (state.mode === "custom") body.caseIds = [...document.querySelectorAll(".cs:checked")].map(x => x.value);
+  return body;
+}
+function invalidatePlan() { state.plan = null; $("btnRun").disabled = true; $("estimateBox").classList.add("hidden"); $("runHint").textContent = "Estimate first — the run button unlocks after you have seen the cost."; }
+
+async function doEstimate() {
+  const btn = $("btnEstimate"); btn.disabled = true; btn.textContent = "Estimating…";
+  try {
+    const plan = await api("plan", currentSelection());
+    state.plan = plan; renderEstimate(plan);
+    $("btnRun").disabled = false; $("runHint").textContent = "Ready. " + plan.plannedCalls + " scoring calls will be made against the live model.";
+  } catch (e) { showEstimateError(e); }
+  finally { btn.disabled = false; btn.textContent = "2 · Estimate usage and cost"; }
+}
+function showEstimateError(e) {
+  const box = $("estimateBox"); clear(box); box.classList.remove("hidden");
+  box.append(h("div", { class: "err" }, e instanceof AuthError ? "Your sign-in expired. Open the PsychAI app in another tab, then try again." : e.message));
+}
+function renderEstimate(p) {
+  const box = $("estimateBox"); clear(box); box.classList.remove("hidden");
+  const e = p.estimate;
+  const row = (label, s) => h("tr", {}, h("td", {}, label), h("td", {}, s.calls), h("td", {}, s.promptTokens.toLocaleString()), h("td", {}, s.completionTokens.toLocaleString()), h("td", {}, h("b", {}, usd(s.costUsd))), h("td", {}, "≈ " + s.minutes + " min"));
+  box.append(
+    h("div", {}, h("b", {}, p.caseIds.length + " cases × " + p.reps + " repetition" + (p.reps > 1 ? "s" : "") + " = " + p.plannedCalls + " scoring calls"), h("span", { class: "muted" }, "  ·  average prompt " + e.avgPromptChars.toLocaleString() + " characters (exact)")),
+    h("table", { style: "margin-top:8px" }, h("thead", {}, h("tr", {}, ...["Scenario", "Calls (incl. retries)", "Prompt tokens", "Completion tokens", "Estimated cost", "Time"].map(t => h("th", {}, t)))),
+      h("tbody", {}, row("Low", e.low), row("Expected", e.expected), row("High", e.high))),
+    h("div", { class: "muted", style: "margin-top:6px" }, "Pricing used: $" + e.pricing.input + " in / $" + e.pricing.output + " out per 1M tokens (" + e.pricing.source + ")."),
+    ...e.notes.map(n => h("div", { class: "muted" }, "• " + n)));
+}
+
+/* ═════════════ run loop ═════════════ */
+const BATCH = 4;
+async function startRun() {
+  if (!state.plan) return;
+  const p = state.plan, e = p.estimate.expected;
+  if (!window.confirm("Run " + p.plannedCalls + " scoring calls against the live model?\nExpected cost about " + usd(e.costUsd) + " (high estimate " + usd(p.estimate.high.costUsd) + "). Keep this tab open until it finishes.")) return;
+  state.obs = new Map(); state.pairs = buildPairs(p.caseIds, p.reps); state.cursor = 0; state.stop = false; state.report = null;
+  state.usage = { calls: 0, promptTokens: 0, completionTokens: 0 }; state.startedAt = new Date().toISOString();
+  $("liveTable").querySelector("tbody").replaceChildren();
+  $("results").classList.add("hidden"); $("progress").classList.remove("hidden"); $("progAlert").textContent = "";
+  $("btnRun").disabled = true; $("btnEstimate").disabled = true;
+  $("progress").scrollIntoView({ behavior: "smooth" });
+  await runLoop();
+}
+function updateProgress() {
+  const done = state.cursor, total = state.pairs.length;
+  $("barFill").style.width = (total ? (done / total) * 100 : 0) + "%";
+  const secs = Math.round((Date.now() - new Date(state.startedAt).getTime()) / 1000);
+  $("progText").textContent = done + " / " + total + " case-repetitions · " + Math.floor(secs / 60) + "m " + (secs % 60) + "s";
+  const u = state.usage, cost = ((u.promptTokens * state.plan.estimate.pricing.input + u.completionTokens * state.plan.estimate.pricing.output) / 1e6);
+  $("usageLive").textContent = "Measured so far: " + u.calls + " model calls · " + u.promptTokens.toLocaleString() + " prompt + " + u.completionTokens.toLocaleString() + " completion tokens ≈ " + usd(cost);
+}
+function addLiveRow(row) {
+  const s = row.summary, tb = $("liveTable").querySelector("tbody");
+  tb.append(h("tr", {}, h("td", {}, row.caseId), h("td", {}, row.rep + 1), h("td", {}, chip(s.status)), h("td", {}, s.expectedTotal + "/" + s.total),
+    h("td", {}, s.actualTotal === null ? (s.error || "—") : s.actualTotal + "/" + s.total), h("td", {}, s.falsePositives), h("td", {}, s.falseNegatives), h("td", {}, s.review)));
+  tb.parentElement.parentElement.scrollTop = 1e9;
+}
+async function runLoop() {
+  state.running = true;
+  while (state.cursor < state.pairs.length && !state.stop) {
+    const batch = state.pairs.slice(state.cursor, state.cursor + BATCH);
+    let data = null, attempt = 0;
+    while (!data && !state.stop) {
+      try { data = await api("run", { token: state.plan.token, pairs: batch }); }
+      catch (e) {
+        if (e instanceof AuthError) { pauseForAuth(); return; }
+        if (e instanceof RateError) { $("progAlert").replaceChildren(h("div", { class: "note" }, "Rate limit — waiting " + e.retryAfterSec + "s…")); await sleep(e.retryAfterSec * 1000); continue; }
+        attempt++;
+        if (e.status === 403 && e.code === "INVALID_PLAN") { fatal("The approved run plan expired. Estimate again and restart."); return; }
+        if (attempt >= 2) { data = { results: batch.map(p => failedRow(p, e.message)) }; }
+        else { $("progAlert").replaceChildren(h("div", { class: "note" }, "Request failed (" + e.message + ") — retrying once…")); await sleep(3000); }
+      }
+    }
+    if (!data) break;
+    $("progAlert").textContent = "";
+    for (const row of data.results) {
+      state.obs.set(row.caseId + "#" + row.rep, row);
+      if (row.obs && row.obs.usage) { state.usage.calls += row.obs.usage.calls || 0; state.usage.promptTokens += row.obs.usage.promptTokens || 0; state.usage.completionTokens += row.obs.usage.completionTokens || 0; }
+      addLiveRow(row);
+    }
+    state.cursor += batch.length; updateProgress();
+  }
+  state.running = false;
+  await finish();
+}
+function failedRow(p, message) { return { caseId: p.caseId, rep: p.rep, obs: { ok: false, error: message }, summary: { status: "ERROR", actualTotal: null, expectedTotal: 0, total: 0, falsePositives: 0, falseNegatives: 0, review: 0, error: message } }; }
+function pauseForAuth() {
+  state.running = false; state.resumeAction = "run";
+  $("progAlert").replaceChildren(h("div", { class: "err" }, "Your sign-in expired mid-run. Open the PsychAI app in another tab (it refreshes your session automatically), wait a few seconds, then press Resume. Completed results are kept."));
+  $("btnResume").classList.remove("hidden");
+}
+function fatal(msg) { state.running = false; $("progAlert").replaceChildren(h("div", { class: "err" }, msg)); $("btnEstimate").disabled = false; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function finish() {
+  $("btnEstimate").disabled = false; $("btnRun").disabled = false;
+  const byCase = new Map();
+  for (const row of [...state.obs.values()].sort((a, b) => a.rep - b.rep)) { if (!byCase.has(row.caseId)) byCase.set(row.caseId, []); byCase.get(row.caseId).push(row.obs); }
+  if (!byCase.size) { $("progAlert").replaceChildren(h("div", { class: "err" }, "Nothing completed, so there is no report.")); return; }
+  $("progText").textContent += state.stop ? " — stopped" : " — complete";
+  try {
+    const out = await api("report", { meta: { runId: state.plan.runId, startedAt: state.startedAt, mode: state.plan.mode, reps: state.plan.reps }, cases: [...byCase].map(([caseId, observations]) => ({ caseId, observations })) });
+    state.report = out; renderResults(out.report, out.markdown);
+  } catch (e) { $("progAlert").replaceChildren(h("div", { class: "err" }, "Could not build the report: " + e.message + (e instanceof AuthError ? " — sign in again in the app tab, then press Resume to retry." : ""))); if (e instanceof AuthError) { state.resumeAction = "report"; $("btnResume").classList.remove("hidden"); } }
+}
+
+/* ═════════════ results ═════════════ */
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" }));
+  const a = h("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function statTile(value, label, cls) { return h("div", { class: "stat" }, h("b", { class: cls || "" }, value), h("span", {}, label)); }
+function breakdownTable(headers, rows) { return h("div", { class: "scroll", style: "max-height:none" }, h("table", {}, h("thead", {}, h("tr", {}, ...headers.map(t => h("th", {}, t)))), h("tbody", {}, ...rows))); }
+
+function renderResults(report, markdown) {
+  const root = $("results"); clear(root); root.classList.remove("hidden");
+  const o = report.overall;
+  const pilotNote = state.plan && state.plan.mode === "pilot" && state.usage.calls ? measuredProjection(state.usage, state.usage.calls, state.plan.estimate.pricing, state.info.cases.length, 1) : null;
+
+  const top = h("div", { class: "card" }, h("h2", {}, "Result · run " + report.meta.runId),
+    h("div", { class: "grid" },
+      statTile(pct(o.itemAgreement), "item agreement (expected = actual)"), statTile(pct(o.weightedAgreement), "weight-weighted agreement"),
+      statTile(o.pass + " / " + o.cases, "cases PASS", "lvl2"), statTile(o.review, "REVIEW — need your ruling", "lvl1"),
+      statTile(o.fail, "cases FAIL"), statTile(o.error, "cases ERROR"),
+      statTile(o.fp, "false positives (over-credit)"), statTile(o.fn, "false negatives (credit withheld)"),
+      statTile(o.unsupportedCredit, "unsupported credit (expected 0)"), statTile(o.flaky, "flaky across repetitions"),
+      statTile(report.evidence.verified + "/" + report.evidence.credited, "credited items with verified evidence"), statTile(report.evidence.hallucinated, "hallucinated evidence caught")),
+    h("div", { class: "row", style: "margin-top:12px" },
+      h("button", { class: "primary", onclick: () => download("psychai-validation-" + report.meta.runId + ".md", markdown, "text/markdown") }, "Download report (Markdown)"),
+      h("button", { onclick: () => download("psychai-validation-" + report.meta.runId + ".json", JSON.stringify(report, null, 2), "application/json") }, "Download full data (JSON)"),
+      h("button", { onclick: () => download("psychai-validation-" + report.meta.runId + ".csv", reportToCsv(report), "text/csv") }, "Download item table (CSV)")),
+    h("div", { class: "muted", style: "margin-top:8px" }, "Usage: " + report.usage.calls + " scoring calls · " + report.usage.promptTokens.toLocaleString() + " prompt + " + report.usage.completionTokens.toLocaleString() + " completion tokens · estimated " + usd(report.usage.estimatedCostUsd)),
+    pilotNote ? h("div", { class: "okbox" }, "Calibration from this pilot: measured " + pilotNote.promptPerCall.toLocaleString() + " prompt + " + pilotNote.completionPerCall.toLocaleString() + " completion tokens per call → the full suite (1 repetition, " + pilotNote.calls + " calls) should cost about " + usd(pilotNote.costUsd) + ".") : null,
+    report.consistency.repsPerCase > 1 ? h("div", { class: "muted" }, "Consistency: " + report.consistency.flakyCases.length + " flaky case(s); largest total-score spread " + report.consistency.maxTotalSpread + " points.") : null);
+  root.append(top);
+
+  root.append(h("div", { class: "card" }, h("h2", {}, "Station by station"),
+    breakdownTable(["Station", "Cases", "PASS", "REVIEW", "FAIL", "ERROR", "Item agreement", "FP", "FN"],
+      Object.entries(report.byStation).map(([id, t]) => h("tr", {}, h("td", {}, "Station " + id + " — " + ((state.info.stations.find(s => String(s.id) === id) || {}).category || "")), h("td", {}, t.cases), h("td", {}, t.pass), h("td", {}, t.review), h("td", {}, t.fail), h("td", {}, t.error), h("td", {}, pct(t.itemAgreement)), h("td", {}, t.fp), h("td", {}, t.fn)))),
+    h("h2", { style: "margin-top:14px" }, "Language"),
+    breakdownTable(["Language", "Cases", "PASS", "REVIEW", "FAIL", "ERROR", "Item agreement"],
+      Object.entries(report.byLang).map(([k, t]) => h("tr", {}, h("td", {}, { en: "English", ar: "Saudi Arabic", mixed: "Mixed Arabic/English" }[k] || k), h("td", {}, t.cases), h("td", {}, t.pass), h("td", {}, t.review), h("td", {}, t.fail), h("td", {}, t.error), h("td", {}, pct(t.itemAgreement)))))));
+
+  root.append(h("div", { class: "card" }, h("h2", {}, "Regression topics"),
+    breakdownTable(["Topic", "Cases", "PASS", "REVIEW", "FAIL", "ERROR"],
+      report.regression.filter(t => t.cases).map(t => h("tr", {}, h("td", {}, t.label), h("td", {}, t.cases), h("td", {}, t.pass), h("td", {}, t.review), h("td", {}, t.fail), h("td", {}, t.error))))));
+
+  const only = h("input", { type: "checkbox", checked: true, onchange: () => list.classList.toggle("onlybad", only.checked) });
+  const list = h("div", { class: "onlybad" });
+  for (const c of report.cases) list.append(caseDetail(c));
+  const style = h("style", {}, ".onlybad details.ok{display:none}");
+  root.append(h("div", { class: "card" }, h("h2", {}, "Cases — expected vs actual competency levels"),
+    h("label", { class: "row", style: "margin-bottom:8px" }, only, " Show only cases needing attention (FAIL / REVIEW / ERROR / FLAKY)"), style, list));
+  root.scrollIntoView({ behavior: "smooth" });
+}
+
+function caseDetail(c) {
+  const rep = c.reps.find(r => r.status === c.status) || c.reps[0];
+  const needs = c.status !== "PASS" || c.flaky;
+  const d = h("details", { class: needs ? "" : "ok" });
+  d.append(h("summary", {}, chip(c.status), h("b", {}, c.caseId), chip(c.lang, "derived"), c.flaky ? chip("FLAKY", "REVIEW") : null,
+    h("span", { class: "muted", dir: "auto" }, c.desc), h("span", {}, "expected " + c.expectedTotal + "/" + c.total + " · actual " + (c.meanActualTotal === null ? "—" : c.meanActualTotal + "/" + c.total))));
+  const body = h("div", { class: "body" });
+  if (rep.status === "ERROR") body.append(h("div", { class: "err" }, "Error: " + rep.error));
+  if (rep.integrity && rep.integrity.length) body.append(h("div", { class: "err" }, "Pipeline integrity: " + rep.integrity.join("; ")));
+  if (rep.items && rep.items.length) {
+    const rows = rep.items.map(it => {
+      const bad = !["match", "accepted"].includes(it.verdict);
+      return h("tr", { style: bad ? "background:#fffaf0" : "" },
+        h("td", {}, it.n), h("td", { dir: "auto" }, it.question), h("td", {}, it.weight),
+        h("td", {}, lvl(it.expectedLevel), it.accept.length ? h("span", { class: "muted" }, " (also " + it.accept.map(a => "L" + a).join("/") + ")") : null, " ", chip(it.expectationStatus)),
+        h("td", {}, lvl(it.actualLevel), it.claimedLevel !== null && it.claimedLevel !== it.actualLevel ? h("span", { class: "muted" }, " (model claimed L" + it.claimedLevel + ")") : null),
+        h("td", {}, chip(it.verdict === "false_positive" ? "false positive" : it.verdict === "false_negative" ? "false negative" : it.verdict, it.verdict), it.kind ? h("div", { class: "muted" }, it.kind.replace(/_/g, " ")) : null),
+        h("td", { dir: "auto" }, it.actualLevel > 0 ? [chip(it.evidence.verified ? "verified" : "UNVERIFIED", it.evidence.verified ? "PASS" : "FAIL"), it.evidence.crossItem ? chip("cross-item", "REVIEW") : null, h("div", { class: "muted" }, (it.evidence.quotes || [])[0] || "")] : (it.evidence.hallucinated ? chip("hallucinated claim", "FAIL") : "—")),
+        h("td", { class: "muted", dir: "auto" }, it.basis));
+    });
+    body.append(h("div", { class: "scroll", style: "max-height:380px" }, h("table", {}, h("thead", {}, h("tr", {}, ...["#", "Checklist item", "W", "Expected", "Actual", "Verdict", "Evidence", "Basis of expectation"].map(t => h("th", {}, t)))), h("tbody", {}, ...rows))));
+  }
+  if (c.unstableItems.length) body.append(h("div", { class: "note" }, "Unstable across repetitions: " + c.unstableItems.map(u => "#" + u.n + " [" + u.levels.map(l => "L" + l).join(", ") + "]").join(" · ")));
+  const tx = h("div", { class: "tx" });
+  c.messages.forEach((m, i) => tx.append(h("div", { class: m.role === "user" ? "u" : "p", dir: "auto" }, i + ". " + (m.role === "user" ? "Student: " : "Patient: ") + m.content)));
+  body.append(h("details", {}, h("summary", {}, "Transcript"), tx));
+  if (rep.evaluatorOutput) body.append(h("details", {}, h("summary", {}, "Raw evaluator output (for clinical review)"), h("div", { class: "tx" }, rep.evaluatorOutput)));
+  d.append(body);
+  return d;
+}
+
+init();
+</script>
+</body>
+</html>

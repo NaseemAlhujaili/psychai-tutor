@@ -1109,7 +1109,9 @@ Do NOT apply criteria from another station. Do NOT guess. Do NOT proceed.`;
   ].join("\n");
 }
 
-function getSystemPrompt(feature, meta) {
+// Exported (additive, no behaviour change) so the admin validation suite can size the real
+// deployed prompt for its pre-run cost estimate. The default handler below is unchanged.
+export function getSystemPrompt(feature, meta) {
   const m = meta ?? {};
 
   if (feature === "osce_msg") {
