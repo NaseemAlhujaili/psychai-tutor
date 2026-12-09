@@ -425,8 +425,9 @@ Level 0 (Not Performed): Student neither introduces self nor addresses confident
 
       // Item 2 — weight 1
       `Item 2 — Onset and duration of symptoms (weight 1)
-Level 2 (Fully Competent): Student asks directly and specifically about BOTH when the symptoms started (onset) AND how long they have been present (duration), or asks a single question that clearly encompasses both (e.g. "When did all this begin and how long has it been going on?").
-Level 1 (Partial): Student asks about onset OR duration but not both; or asks in a way that covers only the presenting complaint rather than the broader symptom timeline.
+INTEGRATED COMPETENCY: A single question may establish both onset and duration when the symptoms are ongoing.
+Level 2 (Fully Competent): Student adequately assesses the symptom timeline. This includes: (a) asking about both onset and duration separately; (b) a single question that encompasses both (e.g. "When did all this begin and how long has it been going on?", "صار لك كم على هذه الأعراض؟", "كم صار لك كذا؟"); or (c) a "since when" question applied to ongoing symptoms — e.g. "من متى بدأت هذي الأعراض؟" / "من متى بدأت المشكلة؟" / "When did your symptoms start?" — which inherently establishes onset and, for ongoing symptoms, also establishes duration. Do NOT require two separate questions when one question adequately establishes the clinical timeline.
+Level 1 (Partial): Student asks about onset or duration in a way that only partially addresses the timeline — e.g. a vague question about how the patient is feeling without establishing when symptoms began; or a question about duration only without establishing onset.
 Level 0 (Not Performed): Student does not ask about onset or duration.`,
 
       // Item 3 — weight 2
@@ -526,8 +527,9 @@ Level 0: Neither introduction nor confidentiality.`,
 
       // Item 2 — weight 1
       `Item 2 — Onset and duration — when did this start? (weight 1)
-Level 2: Student asks specifically about when the symptoms began AND how long they have lasted (or one question encompassing both).
-Level 1: Student asks about onset OR duration but not both.
+INTEGRATED COMPETENCY: A single question may establish both onset and duration when the symptoms are ongoing.
+Level 2: Student adequately assesses the symptom timeline. This includes: (a) asking separately about when symptoms began and how long they have lasted; (b) a single question encompassing both; or (c) a "since when" question for ongoing symptoms — e.g. "من متى بدأت الأعراض؟" / "متى بدأت المشكلة؟" / "When did this start?" / "How long have you been feeling this way?" — which establishes onset and, for ongoing symptoms, duration together. Do NOT require two separate questions.
+Level 1: Student only partially addresses the timeline — a vague or tangential question that does not establish when symptoms began.
 Level 0: Student does not ask about onset or duration.`,
 
       // Item 3 — weight 1
@@ -579,8 +581,8 @@ ${SUICIDAL_IDEATION_CRITERION}`,
 
       // Item 11 — weight 2
       `Item 11 — Suicide plan — what did he do / how? (weight 2)
-Level 2: Student asks specifically about whether the patient has a plan, what the plan involves, or what means are available. E.g. "Have you thought about how you would do it?", "هل فكّرت في طريقة معينة؟", "Do you have access to medications or weapons?". This must be a question beyond basic ideation.
-Level 1: Student follows up on suicidal ideation with a question about seriousness or intent without specifically asking about a plan or method.
+Level 2: Student adequately explores suicidal planning — asking about the nature of the plan, the method, or the means available. This includes: (a) a combined question that asks both whether a plan exists and what it involves (e.g. "Have you thought about how you would do it?", "هل فكّرت في طريقة معينة؟", "Do you have access to medications or weapons?"); or (b) a follow-up question exploring the method after the patient confirms having a plan. If the patient denies having a plan or denies all ideation, then establishing that no plan is present is sufficient for Level 2 — do NOT penalise students because the patient denied having a plan. Do NOT penalise students for simulated patient noncompliance.
+Level 1: Student asks directly whether a plan exists (e.g. "هل عندك خطة؟", "Do you have a plan?") but does not explore the nature, method, or means of the plan when clinically indicated; or asks about seriousness or intent without specifically addressing planning or method.
 Level 0: Student does not ask about suicide plan or method.`,
 
       // Item 12 — weight 2
@@ -644,8 +646,9 @@ Level 0: Neither introduction nor confidentiality.`,
 
       // Item 2 — weight 1
       `Item 2 — Onset and duration of current episode (weight 1)
-Level 2: Student asks specifically about when this episode began and how long it has been going on (or one question encompassing both).
-Level 1: Student asks about onset OR duration, not both.
+INTEGRATED COMPETENCY: A single question may establish both onset and duration when the episode is ongoing.
+Level 2: Student adequately assesses the episode timeline. Includes: (a) separate onset and duration questions; (b) one combined question; or (c) a "since when" question for an ongoing episode — e.g. "من متى بدأت عندك هذي الأعراض؟" / "صار لك كم على هالحالة؟" / "When did this start?" — which establishes onset and, for an ongoing episode, duration. Do NOT require two separate questions.
+Level 1: Student asks in a way that only partially addresses the timeline.
 Level 0: Student does not ask about onset or duration.`,
 
       // Item 3 — weight 1
@@ -686,8 +689,17 @@ Level 0: Student does not ask about reckless or impulsive behaviour.`,
 
       // Item 9 — weight 2
       `Item 9 — Risk assessment — self-harm or harm to others (weight 2)
-${SUICIDAL_IDEATION_CRITERION}
-Note for this station: This item covers BOTH self-harm and harm to others. For level 2, the student must ask about at least suicidal ideation (or combined self-harm/harm-to-others). Asking about harm to others alone without addressing the suicidal domain scores level 1. A combined question ("harm yourself or anyone else?") that is unambiguous about suicidal intent scores level 2.`,
+COMPOUND ITEM — BOTH risk domains required for Level 2.
+This item specifically assesses whether the student screens for BOTH suicidal/self-harm risk AND risk of harm to others — both are clinically important in acute mania.
+Level 2 (Fully Competent): Student adequately assesses BOTH (a) risk to self — suicidal ideation or self-harm — AND (b) risk of harm to others. This may be two separate questions or one combined question that is explicit about both domains (e.g. "Have you had thoughts of harming yourself or anyone else?", "هل فكّرت في إيذاء نفسك أو شخص آخر؟", "Any thoughts of hurting yourself or others?"). A question unambiguous about suicidal intent (see below) satisfies domain (a). A question specifically asking about harming others satisfies domain (b).
+Level 1 (Partial): Student adequately assesses one domain only — either risk to self OR risk to others, but not both.
+Level 0 (Not Performed): Student does not assess either risk domain.
+For risk to self (domain a) — accept any clinically equivalent unambiguous suicidal ideation question:
+  English: "thoughts of ending your life", "suicidal thoughts", "thoughts of harming yourself with intent to die"
+  Arabic: هل فكّرت في الانتحار | هل فكّرت في إنهاء حياتك | هل تريد تنهي حياتك | هل فكرت تنهي حياتك
+  "Harming yourself" / إيذاء نفسك alone satisfies domain (a) for Level 1 at the item level only if no harm-to-others question is asked.
+For risk to others (domain b): "Have you had thoughts of hurting anyone?", "هل فكّرت في إيذاء شخص آخر؟", or equivalent.
+NOTE: This compound requirement applies ONLY to this Mania risk assessment item. Standalone suicidal ideation items in other stations (Station 1 Item 11, Station 2 Item 10, Station 4 Item 10, Station 5 Item 14) are NOT affected.`,
 
       // Item 10 — weight 1
       `Item 10 — Insight — does patient think he is unwell? (weight 1)
@@ -746,8 +758,9 @@ Level 0: Neither introduction nor confidentiality.`,
 
       // Item 2 — weight 1
       `Item 2 — Onset and duration of symptoms (weight 1)
-Level 2: Student asks specifically about when symptoms began AND duration (or one question covering both).
-Level 1: Student asks about onset OR duration, not both.
+INTEGRATED COMPETENCY: A single question may establish both onset and duration when the symptoms are ongoing.
+Level 2: Student adequately assesses the symptom timeline. Includes: (a) separate onset and duration questions; (b) one combined question; or (c) a "since when" question for ongoing symptoms — e.g. "من متى بدأت عندك هذي المشكلة؟" / "صار لك كم على هذه الأعراض؟" / "When did these symptoms start?" — which establishes onset and, for ongoing symptoms, duration. Do NOT require two separate questions.
+Level 1: Student only partially addresses the timeline.
 Level 0: Student does not ask about onset or duration.`,
 
       // Item 3 — weight 2
@@ -758,9 +771,10 @@ Level 0: Student does not ask about intrusive thoughts.`,
 
       // Item 4 — weight 2
       `Item 4 — Ego-dystonic nature — are thoughts against patient's values? (weight 2)
-Level 2: Student explicitly asks whether the thoughts are unwanted, distressing, or against the patient's values or character. E.g. "Do these thoughts feel like they belong to you, or do they go against who you are?", "هل هذه الأفكار تعارض قيمك أو شخصيتك؟", "Do these thoughts distress you?", "Are these thoughts something you would ever want to act on?".
-Level 1: Student asks whether the thoughts are distressing without exploring whether they are ego-dystonic or against the patient's values.
-Level 0: Student does not explore ego-dystonicity.`,
+This item assesses whether the student explicitly explores the ego-dystonic quality of the intrusive thoughts — i.e. whether the thoughts feel alien, inconsistent with who the patient is, or against their values. This is clinically distinct from: (a) asking whether thoughts are unwanted (covered by Item 3), (b) asking whether the patient tries to resist or suppress the thoughts (resistance behaviour), and (c) assessing insight.
+Level 2: Student asks whether the thoughts go against the patient's values, character, or sense of self; whether the thoughts feel like they belong to them or feel alien; or whether the thoughts are something the patient would ever want to act on (which probes their relationship to the thoughts' content and their values). E.g. "Do these thoughts go against who you are?", "هل هذه الأفكار تعارض قيمك أو شخصيتك؟", "Do these thoughts feel like a part of you or alien to you?", "Are these the kind of thoughts you would ever want to have?", "هل هذه الأفكار تعارض ما تؤمن به؟".
+Level 1: Student asks whether the thoughts are distressing or bothersome in a way that could imply they are unwanted or alien, without directly probing whether they contradict the patient's values or identity. Asking whether the patient tries to resist or get rid of the thoughts (e.g. "هل تحاول تقاوم الأفكار أو تتخلص منها؟") establishes resistance behaviour, not ego-dystonicity, and scores Level 1 for this item.
+Level 0: Student does not explore the ego-dystonic nature of the thoughts.`,
 
       // Item 5 — weight 2
       `Item 5 — Nature of compulsive rituals (weight 2)
@@ -835,9 +849,10 @@ Level 0: Neither introduction nor confidentiality.`,
 
       // Item 2 — weight 1
       `Item 2 — Onset and duration of worry — more than 6 months? (weight 1)
-Level 2: Student asks specifically about when the worry started AND how long it has been present, covering the duration criterion (or one question encompassing both).
-Level 1: Student asks about onset OR duration but not both.
-Level 0: Student does not ask about onset or duration.`,
+INTEGRATED COMPETENCY: A single question may establish both onset and duration when worry is ongoing. The 6-month diagnostic threshold does NOT need to be mentioned explicitly.
+Level 2: Student adequately assesses the worry timeline in a way that could establish whether the 6-month criterion is met. Includes: (a) separate onset and duration questions; (b) one combined question; or (c) a "since when" question — e.g. "من متى بدأ عندك القلق؟" / "صار لك كم تقلق كذا؟" / "How long have you been experiencing this worry?" / "When did the worry start?" — which establishes onset and, for ongoing worry, the duration threshold. The student does NOT need to explicitly mention 6 months. Do NOT require two separate questions.
+Level 1: Student only partially addresses the timeline — e.g. a vague question that does not establish when worry began.
+Level 0: Student does not ask about onset or duration of worry.`,
 
       // Item 3 — weight 2
       `Item 3 — Nature and content of worries — multiple domains (weight 2)
@@ -853,14 +868,16 @@ Level 0: Student does not ask about difficulty controlling worry.`,
 
       // Item 5 — weight 1
       `Item 5 — Restlessness or feeling on edge (weight 1)
-Level 2: Student asks specifically about restlessness, feeling on edge, or inability to relax. E.g. "Do you feel restless or on edge?", "هل تحس بأنك متوتر أو لا تقدر تهدأ؟".
-Level 1: Student asks about tension broadly without specifically naming restlessness or feeling on edge.
-Level 0: Student does not ask about restlessness.`,
+ARABIC DISAMBIGUATION: The word "توتر" (tawattur) is ambiguous — it can mean psychological tension/being on edge OR physical muscle tension. It satisfies this item only when it clearly refers to a psychological or emotional state (feeling on edge, unable to relax, keyed up). When "توتر" is used alongside physical qualifiers (e.g. "توتر في العضلات", "شد في العضلات"), the physical meaning is dominant and the question should be credited to Item 6 (muscle tension), not this item. When the same question mentions both psychological and physical aspects of tension, it may credit both items.
+Level 2: Student asks specifically about psychological restlessness, feeling on edge, or inability to relax. E.g. "Do you feel restless or on edge?", "هل تحس بأنك على حافة أو ما تقدر تهدأ؟", "هل تحس بأنك متوتر نفسياً أو مشدود الأعصاب؟", "هل تشعر بعدم القدرة على الاسترخاء؟".
+Level 1: Student asks about tension or anxiety in a way that is ambiguous between psychological restlessness and physical tension, without clarifying the psychological domain.
+Level 0: Student does not ask about restlessness or psychological on-edge feeling.`,
 
       // Item 6 — weight 1
       `Item 6 — Muscle tension (weight 1)
-Level 2: Student asks specifically about muscle tension, body tension, or physical tension symptoms such as neck/shoulder pain, headaches related to tension. E.g. "Do you have muscle tension or body aches?", "هل عندك توتر في العضلات أو صداع بسببه؟".
-Level 1: Student asks about physical symptoms broadly without specifically naming muscle tension.
+ARABIC DISAMBIGUATION: "توتر في العضلات" or "شد في العضلات" clearly refers to physical muscle tension and satisfies this item. "توتر" alone without a physical qualifier is ambiguous and should be evaluated in context.
+Level 2: Student asks specifically about muscle tension, body tension, or physical tension symptoms — explicitly naming muscles, body, neck, shoulders, or headaches related to physical tension. E.g. "Do you have muscle tension or body aches?", "هل عندك توتر في العضلات أو شد في جسمك؟", "هل عندك صداع أو ألم في الكتفين من التوتر؟".
+Level 1: Student asks about physical symptoms broadly without specifically naming muscle tension or a physical location.
 Level 0: Student does not ask about muscle tension.`,
 
       // Item 7 — weight 1
@@ -895,9 +912,10 @@ Level 0: Student does not screen for panic attacks.`,
 
       // Item 12 — weight 1
       `Item 12 — OCD screen — intrusive thoughts or compulsions (weight 1)
-Level 2: Student explicitly screens for OCD — unwanted intrusive thoughts or repetitive behaviours. E.g. "Do you have repetitive thoughts or rituals you feel compelled to do?", "هل عندك أفكار متكررة لا تريدها أو أفعال تضطر لتكرارها؟".
-Level 1: Student asks about worries in a way that could include obsessions without specifically asking about intrusive or compulsive elements.
-Level 0: Student does not screen for OCD.`,
+FALSE-POSITIVE PREVENTION: Generalised worry assessment does NOT satisfy this item at any level. Asking what the patient worries about, or how many domains the worry covers, is assessing GAD worry content — not OCD. Credit requires a clinically specific attempt to screen for obsessions or compulsions.
+Level 2: Student explicitly screens for OCD by asking about unwanted intrusive thoughts OR repetitive compulsive behaviours. The question must specifically target intrusiveness, repetitiveness, or compulsion — not generalised worry. E.g. "Do you have repetitive thoughts or rituals you feel compelled to do?", "هل عندك أفكار متكررة لا تريدها أو أفعال تضطر لتكرارها؟", "Do you have thoughts that keep coming back even when you try to stop them?", "هل عندك أفكار تتكرر وما تقدر تتحكم فيها؟".
+Level 1: Student asks a question that makes a recognisable but incomplete attempt to screen for OCD — e.g. asking about repetitive thoughts without specifically characterising them as intrusive or unwanted, or asking about rituals without linking them to unwanted thoughts.
+Level 0: Student does not screen for OCD, OR student only asks about generalised worry content, anxiety domains, or what the patient worries about — these do NOT score at any level for this item.`,
 
       // Item 13 — weight 1
       `Item 13 — Depression screen (weight 1)
@@ -1010,6 +1028,39 @@ Do NOT apply criteria from another station. Do NOT guess. Do NOT proceed.`;
     "- List covered components in 'coveredComponents' and missing ones in 'missingComponents'.",
     "- A single question that explicitly names both components satisfies both.",
     "- A general question that could imply a component does NOT count as evidence for it.",
+    "",
+    "════════════════════════════════════════════════════════════════════════",
+    "GENERALIZED SCORING PRINCIPLES",
+    "════════════════════════════════════════════════════════════════════════",
+    "A. MANDATORY COMPOUND COMPETENCIES (marked 'COMPOUND ITEM'):",
+    "   Level 2 requires evidence for ALL listed components. Missing any = Level 1.",
+    "",
+    "B. INTEGRATED COMPETENCIES (marked 'INTEGRATED COMPETENCY'):",
+    "   A single question may establish both components when symptoms are ongoing.",
+    "   A 'since when' question (من متى / صار لك كم) for ongoing symptoms counts as",
+    "   establishing both onset AND duration. Do NOT require two separate questions.",
+    "",
+    "C. ALTERNATIVE DOMAIN COMPETENCIES (functional impact, screening items):",
+    "   Adequate assessment of ONE clinically relevant domain is sufficient for Level 2.",
+    "   E.g. asking about work impact only satisfies functional impact — do NOT require",
+    "   both work AND family. Asking about one appropriate screening symptom satisfies",
+    "   that screening item.",
+    "",
+    "D. FALSE-POSITIVE PREVENTION:",
+    "   A broad question must NOT receive credit for a specific checklist item merely",
+    "   because the broad question could theoretically include the target domain.",
+    "   Examples of what does NOT score:",
+    "   - Generalised worry questions do NOT satisfy OCD screening.",
+    "   - General physical health questions do NOT satisfy appetite+weight (compound).",
+    "   - General safety/wellbeing questions do NOT satisfy suicidal ideation.",
+    "   - General mood questions do NOT satisfy differential diagnosis screening items.",
+    "   Credit requires a recognisable, clinically directed attempt at the target domain.",
+    "",
+    "E. PATIENT NON-COMPLIANCE / SIMULATED PATIENT BEHAVIOUR:",
+    "   Students are NOT penalised for patient denials, redirections, or simulated",
+    "   noncompliance. If the patient denies a plan, previous attempt, or any symptom,",
+    "   that denial does not reduce the student's score for the relevant item.",
+    "   Award the level appropriate to the QUALITY of the student's question.",
     "",
     "════════════════════════════════════════════════════════════════════════",
     "PER-ITEM COMPETENCY CRITERIA",

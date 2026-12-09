@@ -2200,8 +2200,10 @@ async function scoreConversationSemantic(messages, station, session, trainingLev
       // ── Onset / duration ──────────────────────────────────────────────────────────
       if (q.includes("onset") || q.includes("duration") || q.includes("when did")) {
         return Object.assign({}, item, {
-          hint: "Arabic: 'متى بدأت هذه المشكلة؟' | 'منذ متى وأنت تعاني من هذا؟' | 'قديش صار لك كذا؟'. " +
-                "English: 'When did this start?' | 'How long have you been experiencing this?'.",
+          hint: "INTEGRATED COMPETENCY — a single 'since when' question establishes both onset and duration for ongoing symptoms. " +
+                "Arabic: 'من متى بدأت هذي الأعراض؟' | 'صار لك كم على هالحالة؟' | 'متى بدأت المشكلة؟'. " +
+                "English: 'When did this start?' | 'How long have you been feeling this way?'. " +
+                "No need to ask two separate questions.",
         });
       }
 
