@@ -9,6 +9,7 @@
  */
 
 import { isAdminUser } from "./_usageLimit.js";
+import { budgetStatus } from "./_ttsBudget.js";
 
 const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY;
 const SUPABASE_URL   = process.env.SUPABASE_URL;
@@ -95,9 +96,14 @@ export default async function handler(req, res) {
 
   console.log("[tts-check]", summary, errors.length > 0 ? errors : "");
 
+  // Monthly ElevenLabs credit budget (server-side ledger) — read-only status for the admin.
+  let budget;
+  try { budget = await budgetStatus(); } catch (e) { budget = { error: "Budget ledger unavailable: " + e.message }; }
+
   return res.status(allOk ? 200 : 207).json({
     ok: allOk,
     summary,
+    budget,
     results,
     hint: allOk ? null : "For any 404: visit https://elevenlabs.io/voice-library, search for the voice, click 'Add to My Voices', then recheck.",
   });

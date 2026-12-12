@@ -81,9 +81,9 @@ const profileCode = src.slice(a0, src.indexOf("\n}\n", b0) + 3);
 const s0 = src.indexOf("const OSCE_STATIONS = [");
 const stationsCode = src.slice(s0, src.indexOf("\n];\n", s0) + 4);
 const M = new Function(colourConsts + "\n" + profileCode + "\n" + stationsCode +
-  "\nreturn { OSCE_STATIONS, TRAINEE_PATIENTS, TRAINEE_PERSONA_OVERLAYS, buildTraineeProfile, traineeStemText, buildTraineePersona, generatePatientProfile };")();
-const five = M.OSCE_STATIONS.filter(s => ["Psychosis", "Depression", "Mania", "OCD", "Anxiety"].includes(s.category) && M.TRAINEE_PATIENTS[s.category]);
-check("all five Trainee stations have a patient record", five.length === 5 && Object.keys(M.TRAINEE_PATIENTS).length === 5, five.length);
+  "\nreturn { OSCE_STATIONS, STATION_PATIENTS, TRAINEE_PERSONA_OVERLAYS, buildStationProfile, traineeStemText, buildTraineePersona, generatePatientProfile };")();
+const five = M.OSCE_STATIONS.filter(s => ["Psychosis", "Depression", "Mania", "OCD", "Anxiety"].includes(s.category) && M.STATION_PATIENTS[s.category]);
+check("all five Trainee stations have a patient record", five.length === 5 && Object.keys(M.STATION_PATIENTS).length === 5, five.length);
 
 const EXPECT = { // original scenario (persona/stem) — the reference
   Psychosis:  { name: "Faisal",   age: 21, gender: "male",   occ: "university student",       marital: "single",  persona: /university student/ },
@@ -94,7 +94,7 @@ const EXPECT = { // original scenario (persona/stem) — the reference
 };
 for (const st of five) {
   const e = EXPECT[st.category];
-  const p = M.buildTraineeProfile(st);
+  const p = M.buildStationProfile(st);
   const stem = M.traineeStemText(st, p);
   const persona = M.buildTraineePersona(st, p);
   const pron = e.gender === "male" ? { own: /\bhis\b/, other: /\bher\b/ } : { own: /\bher\b/, other: /\bhis\b/ };
@@ -109,17 +109,15 @@ for (const st of five) {
   check(`${tag} persona includes trainee overlay + hidden personality`, persona.includes("TRAINEE LEVEL") && persona.includes("HIDDEN PERSONALITY NOTE"));
   // determinism: 300 builds identical (previously random on every start)
   const sig = JSON.stringify(p); let stable = true;
-  for (let i = 0; i < 300; i++) if (JSON.stringify(M.buildTraineeProfile(st)) !== sig) { stable = false; break; }
+  for (let i = 0; i < 300; i++) if (JSON.stringify(M.buildStationProfile(st)) !== sig) { stable = false; break; }
   check(`${tag} profile identical across 300 builds (no random drift)`, stable);
   // AI-facing prompts get the same persona + the Arabic/English switch
   const sysEn = getSystemPrompt("osce_msg", { patientName: p.firstName, persona, lang: "en", trainingLevel: "trainee", patientAge: String(p.age), stationTitle: st.title, diagnosis: st.diagnosis });
   const sysAr = getSystemPrompt("osce_msg", { patientName: p.firstName, persona, lang: "ar", trainingLevel: "trainee", patientAge: String(p.age), stationTitle: st.title, diagnosis: st.diagnosis });
   check(`${tag} osce_msg prompt carries the persona in English and Arabic`, sysEn.includes(`You are ${e.name}, a ${e.age}-year-old`) && sysAr.includes(`You are ${e.name}, a ${e.age}-year-old`) && sysAr !== sysEn);
 }
-// Student level untouched: still uses the randomised profile generator
-const sp = M.generatePatientProfile(five[0]);
-check("Student level still uses generatePatientProfile (unchanged)", typeof sp.occupation === "string" && sp.age >= 19 && sp.age <= 30);
-check("selectStation: trainee → buildTraineeProfile, student → generatePatientProfile", /setPatientProfile\(trainingLevel === "trainee" \? buildTraineeProfile\(s\) : generatePatientProfile\(s\)\)/.test(src));
+// Round 4: BOTH levels use the single-source patient (Student tests live in round4-selftest.mjs)
+check("selectStation uses the single-source profile for both levels", /setPatientProfile\(buildStationProfile\(s\)\)/.test(src));
 check("all Trainee stem call sites use the shared helper (no hard-coded stem lookup left)", (src.match(/traineeStemText\(station, patientProfile\)/g) || []).length === 3 && !/\(TRAINEE_STEMS\[station\.category\] \?\?/.test(src));
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -134,7 +132,8 @@ for (const [cat, gender, level, lang, want, label] of [
   ["OCD", "female", "trainee", "en", LAURA, "Trainee OCD EN (female Noura) → Laura"],
   ["Anxiety", "male", "trainee", "en", BRIAN, "Trainee Anxiety EN (male Mohammed) → Brian (was Laura/female)"],
   ["Depression", "female", "student", "en", SARAH, "Student Depression EN unchanged → Sarah"],
-  ["Anxiety", "male", "student", "en", LAURA, "Student Anxiety EN unchanged → Laura"],
+  ["Anxiety", "male", "student", "en", BRIAN, "Student Anxiety EN (male Mohammed) → Brian (Round 4: was female Laura)"],
+  ["Anxiety", "female", "student", "en", LAURA, "Female Anxiety patient keeps Laura"],
   ["Depression", "male", "trainee", "ar", AR_M, "Trainee Depression AR (male) → Arabic male voice"],
   ["OCD", "female", "trainee", "ar", AR_F, "Trainee OCD AR (female) → Lina"],
   ["Mania", "male", "student", "ar", AR_M, "Student Mania AR → Arabic male voice"],
@@ -223,7 +222,7 @@ check("green Debug bar removed (no overlay, no Debug label)", !/Temporary debug 
 check("reading timer + auto-start still present", /Timer expired — calling startStation via ref/.test(src) && /setReadingTimer\(120\)/.test(src));
 check("consultation id created on station select and on New Attempt", /consultationIdRef\.current = newConsultationId\(\);\s+\/\/ a fresh consultation attempt/.test(src) && /unlockAudio\(\); consultationIdRef\.current = newConsultationId\(\);/.test(src));
 check("start request carries the consultation id", /consultationId: \(consultationIdRef\.current = consultationIdRef\.current \|\| newConsultationId\(\)\)/.test(src));
-check("refused start returns to the list banner with a localized (EN/AR) message", /function refuseStart\(message\) \{ setLimitError\(message\); setView\("list"\); \}/.test(src) && /لقد استنفدت الحد اليومي للمحطات/.test(src) && /startMessage\("limit", startData\.limit\)/.test(src));
+check("refused start returns to the list banner with a localized (EN/AR) message", /function refuseStart\(message\) \{ setLimitError\(message\); setView\("list"\); \}/.test(src) && /لقد وصلت إلى الحد اليومي المسموح به/.test(src) && /startMessage\("limit", startData\.limit, startData\.resetAt\)/.test(src));
 check("no hard-coded '3 stations' wording left in the client", !/limit of 3|3 OSCE stations|\(3 stations\)/.test(src));
 check("TTS request tells the server the training level", /level:\s+trainingLevel/.test(src));
 

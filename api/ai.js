@@ -1297,6 +1297,12 @@ function sanitiseMessages(messages) {
     .map(m => ({ role: m.role, content: String(m.content).slice(0, 8000) }));
 }
 
+// Daily counters reset at 00:00 UTC (= 03:00 Saudi time). Returned with the limit refusal so the client states the reset accurately.
+function nextUsageResetISO() {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString();
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin",  "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -1358,7 +1364,7 @@ export default async function handler(req, res) {
       // Visible in Vercel runtime logs (was silent before): shows WHO hit the limit and whether any admin IDs are configured.
       console.warn("[usage] DAILY_LIMIT_REACHED — feature:", limitKey, "| user:", userId, "| used:", usage.used, "/", usage.limit, "| adminIdsConfigured:", adminIdCount());
     }
-    if (!usage.allowed) return res.status(429).json({ error: "You have reached today's AI practice limit. Please try again tomorrow.", code: "DAILY_LIMIT_REACHED", used: usage.used, limit: usage.limit, remaining: 0 });
+    if (!usage.allowed) return res.status(429).json({ error: "You have reached today's AI practice limit. Please try again tomorrow.", code: "DAILY_LIMIT_REACHED", used: usage.used, limit: usage.limit, remaining: 0, resetAt: nextUsageResetISO() });
   }
 
   if (checkOnly) return res.status(200).json({ allowed: usage.allowed, used: usage.used, limit: usage.limit, remaining: usage.remaining, adminBypass: usage.adminBypass ?? false });

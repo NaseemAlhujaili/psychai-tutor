@@ -27,6 +27,7 @@
  */
 
 import { checkUsage, incrementUsage } from "./_usageLimit.js";
+import { estimateCredits, reserveCredits, releaseCredits, settleCredits } from "./_ttsBudget.js";
 
 const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY;
 const SUPABASE_URL   = process.env.SUPABASE_URL;
@@ -97,18 +98,24 @@ const ENGLISH_VOICE_SETTINGS = {
 //   Female: Lina  (XgwA88S7GusfDYlhZ3jt) — natural Saudi female voice
 // Selection is automatic based on the patient's gender (passed as body.gender).
 // Both must be added to your ElevenLabs Voice Library for the API to access them.
-const ARABIC_VOICES = {
+export const ARABIC_VOICES = {
   male:   "zTcRBBu6y4yOo0AlR0sj",  // New Arabic male voice (Dec 2026)
   female: "XgwA88S7GusfDYlhZ3jt",  // Lina — Saudi female, natural
 };
-// Trainee stations only: the Depression (Tariq, pharmacist) and Anxiety (Mohammed, teacher) patients are MALE, but the
-// category map above assigns them female English voices. For trainee + male, use EXISTING male voice IDs instead.
-// (Student-level voices are unchanged. No new voice IDs are introduced.)
-const TRAINEE_MALE_ENGLISH_VOICE = {
+// Gender-appropriate English voices (Medical Student AND Trainee). The original Depression (Tariq) and Anxiety (Mohammed)
+// patients are MALE, but the category map above gives those categories female voices. When the patient is male and the
+// category voice is female, use an EXISTING male voice instead. No new voice IDs; female patients keep their voices.
+const FEMALE_ENGLISH_VOICES = new Set(["EXAVITQu4vr4xnSDxMaL", "FGY2WhTYpPnrIDTdsKH5"]); // Sarah, Laura
+const MALE_ENGLISH_VOICE = {
   Depression: "pqHfZKP75CvOlQylNhV4",  // Bill  — male, calm, grounded (existing)
   Anxiety:    "nPczCjzI2devNBz1zQrb",  // Brian — male, neutral, professional (existing)
 };
-const ARABIC_VOICE_SETTINGS = { stability: 0.70, similarity_boost: 0.80, style: 0.10, use_speaker_boost: true };
+function englishVoiceFor(category, gender) {
+  const mapped = ENGLISH_VOICE_MAP[category] || ENGLISH_VOICE_MAP.default;
+  if (gender === "male" && FEMALE_ENGLISH_VOICES.has(mapped)) return MALE_ENGLISH_VOICE[category] || ENGLISH_VOICE_MAP.default;
+  return mapped;
+}
+export const ARABIC_VOICE_SETTINGS = { stability: 0.70, similarity_boost: 0.80, style: 0.10, use_speaker_boost: true };
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 async function verifyUser(authHeader) {
@@ -217,6 +224,30 @@ export default async function handler(req, res) {
     });
   }
 
+  // 4b. Platform-wide MONTHLY ElevenLabs credit budget (applies to every account, admins included).
+  //     Reserve the estimated credits first; if the monthly stop threshold would be crossed, answer with the
+  //     quota code so the client uses browser speech. The reservation is settled to the actual cost after the call.
+  const spokenText = shortenForSpeech(text, MAX_TTS_CHARS, isArabic);
+  const estimate   = estimateCredits(spokenText.length, TTS_MODEL);
+  try {
+    const reservation = await reserveCredits(userId, estimate);
+    if (!reservation.allowed) {
+      console.warn("[tts] Monthly ElevenLabs budget guard — voice paused | reason:", reservation.reason, "| used:", reservation.total, "| stop at:", reservation.threshold, "| budget:", reservation.budget);
+      return res.status(429).json({
+        error:  "Monthly voice budget reached. Voice will use browser speech instead.",
+        code:   "TTS_QUOTA_EXCEEDED",
+        reason: reservation.reason,
+      });
+    }
+  } catch (e) {
+    console.error("[tts] Budget ledger error (failing closed → browser speech):", e.message);
+    return res.status(503).json({
+      error: "Voice service is temporarily unavailable. Voice will use browser speech instead.",
+      code:  "TTS_UNAVAILABLE",
+    });
+  }
+  let creditsSettled = false;
+
   // Increment counter before the ElevenLabs call so a crash mid-request still
   // counts (prevents unbounded retries consuming quota).
   try {
@@ -224,6 +255,7 @@ export default async function handler(req, res) {
     usageResult = { ...usageResult, used: (usageResult.used ?? 0) + 1 };
   } catch (e) {
     // Cannot record the call → do not spend ElevenLabs credit on an unmetered request.
+    await releaseCredits(userId, estimate);
     console.error("[tts] Usage increment error (failing closed):", e.message);
     return res.status(503).json({
       error: "Voice service is temporarily unavailable. Voice will use browser speech instead.",
@@ -236,9 +268,8 @@ export default async function handler(req, res) {
   //    English: station-aware — Bill/Charlie/Sarah/Laura/Brian based on OSCE category
   const voiceId       = isArabic
     ? (ARABIC_VOICES[gender] ?? ARABIC_VOICES.male)
-    : ((level === "trainee" && gender === "male" && TRAINEE_MALE_ENGLISH_VOICE[category]) || ENGLISH_VOICE_MAP[category] || ENGLISH_VOICE_MAP.default);
+    : englishVoiceFor(category, gender);
   const voiceSettings = isArabic ? ARABIC_VOICE_SETTINGS : (ENGLISH_VOICE_SETTINGS[category] ?? ENGLISH_VOICE_SETTINGS.default);
-  const spokenText    = shortenForSpeech(text, MAX_TTS_CHARS, isArabic);
 
   console.log(
     "[tts] model=" + TTS_MODEL +
@@ -247,6 +278,7 @@ export default async function handler(req, res) {
     " | gender=" + gender +
     " | category=" + category +
     " | chars=" + spokenText.length + "/" + text.length +
+    " | level=" + level +
     " | user_tts_today=" + usageResult.used +
     " | text[0:80]=" + spokenText.slice(0, 80).replace(/\n/g, " ")
   );
@@ -339,6 +371,9 @@ export default async function handler(req, res) {
     // 7. Stream audio bytes back to client — identical response format to old OpenAI route
     const audioArrayBuffer = await elRes.arrayBuffer();
     const audioBuffer      = Buffer.from(audioArrayBuffer);
+    // Replace the estimate with the actual credits ElevenLabs charged (header `character-cost`), if reported.
+    await settleCredits(userId, estimate, elRes.headers.get("character-cost"));
+    creditsSettled = true;
 
     console.log("[tts] Success — bytes:", audioBuffer.length, "| voice:", voiceId, "| lang:", lang);
 
@@ -364,5 +399,8 @@ export default async function handler(req, res) {
       error: "TTS error: " + err.message,
       code:  "TTS_UNAVAILABLE",
     });
+  } finally {
+    // Any path that did not deliver audio (ElevenLabs error, timeout, crash) gives the reservation back.
+    if (!creditsSettled) await releaseCredits(userId, estimate);
   }
 }

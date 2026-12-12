@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PsychAI Tutor — ElevenLabs voice model comparison (admin)</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
+  main { max-width: 1050px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .muted { color: #64748b; font-size: 13px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 6px; vertical-align: top; text-align: left; }
+  td.ar { direction: rtl; text-align: right; font-size: 16px; line-height: 1.7; }
+  button { background: #0f766e; color: #fff; border: 0; border-radius: 7px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  button:disabled { background: #94a3b8; cursor: default; }
+  button.secondary { background: #fff; color: #0f766e; border: 1px solid #0f766e; }
+  audio { width: 100%; height: 34px; margin-top: 6px; }
+  .stat { font-size: 12px; color: #475569; margin-top: 4px; }
+  .err { color: #b91c1c; font-size: 12px; margin-top: 4px; }
+  .warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .pill { display: inline-block; font-size: 11px; background: #e2e8f0; border-radius: 99px; padding: 1px 8px; margin-inline-end: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ElevenLabs voice model comparison</h1>
+  <div class="muted">Multilingual v2 (current production model) vs Flash v2.5 · same Arabic male and female voices · identical sentences · admin only</div>
+
+  <div class="card" id="status">Loading…</div>
+
+  <div class="card">
+    <div class="row">
+      <button id="btnAll" disabled>Generate all clips</button>
+      <span class="muted" id="estimate"></span>
+    </div>
+    <div class="muted" style="margin-top:6px">Nothing is generated until you click. Every clip is counted against the monthly ElevenLabs budget guard. The app itself keeps using Multilingual v2 — this page changes nothing in production.</div>
+  </div>
+
+  <div class="card"><table id="grid" style="display:none">
+    <thead><tr><th style="width:26%">Sentence</th><th style="width:37%">Multilingual v2 (current)</th><th style="width:37%">Flash v2.5</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+
+  <div class="card" id="summary" style="display:none"></div>
+  <div class="muted">What to listen for: pronunciation · naturalness · emotional expression · Saudi dialect quality. Speed and cost are measured automatically above/below; "response time" is the server round-trip to ElevenLabs (first byte / complete audio) and does not include your network.</div>
+</main>
+<script>
+"use strict";
+function readSession() {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && /^sb-.+-auth-token$/.test(k)) {
+      try { const v = JSON.parse(localStorage.getItem(k)); const s = v && v.access_token ? v : v && v.currentSession; if (s && s.access_token) return s; } catch (e) {}
+    }
+  }
+  return null;
+}
+const session = readSession();
+const $ = (id) => document.getElementById(id);
+const results = {}; // key voice|sample|model → { credits, ttfbMs, totalMs }
+let samples = [];
+
+async function api(method, body) {
+  const r = await fetch("/api/tts-compare", { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token }, body: body ? JSON.stringify(body) : undefined });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((j.error || ("HTTP " + r.status)) + (j.reason ? " (" + j.reason + ")" : ""));
+  return j;
+}
+
+function cellId(voice, sample, model) { return voice + "-" + sample + "-" + model; }
+
+async function generate(voice, sample, model) {
+  const id = cellId(voice, sample, model);
+  const box = $(id), btn = box.querySelector("button"), out = box.querySelector(".out");
+  btn.disabled = true; out.innerHTML = '<div class="stat">Generating…</div>';
+  try {
+    const j = await api("POST", { sampleId: sample, voice, model });
+    const bin = atob(j.audioBase64); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: j.mime }));
+    out.innerHTML = '<audio controls src="' + url + '"></audio><div class="stat">' + j.chars + ' chars · <b>' + j.credits + ' credits</b> · first byte ' + j.ttfbMs + ' ms · complete ' + j.totalMs + ' ms</div>';
+    results[id] = { model, credits: j.credits, ttfbMs: j.ttfbMs, totalMs: j.totalMs };
+    renderSummary();
+    return true;
+  } catch (e) {
+    out.innerHTML = '<div class="err">' + String(e.message).replace(/</g, "&lt;") + '</div>';
+    return false;
+  } finally { btn.disabled = false; btn.textContent = "Regenerate"; }
+}
+
+function renderSummary() {
+  const agg = { multilingual: { n: 0, c: 0, f: 0, t: 0 }, flash: { n: 0, c: 0, f: 0, t: 0 } };
+  for (const k in results) { const r = results[k]; const a = agg[r.model.includes("flash") ? "flash" : "multilingual"]; a.n++; a.c += r.credits; a.f += r.ttfbMs; a.t += r.totalMs; }
+  const row = (name, a) => a.n ? "<tr><td>" + name + "</td><td>" + a.n + "</td><td>" + a.c + "</td><td>" + Math.round(a.f / a.n) + " ms</td><td>" + Math.round(a.t / a.n) + " ms</td></tr>" : "<tr><td>" + name + "</td><td colspan='4' class='muted'>no clips yet</td></tr>";
+  $("summary").style.display = "block";
+  $("summary").innerHTML = "<b>Measured so far</b><table><thead><tr><th>Model</th><th>Clips</th><th>Credits spent</th><th>Avg first byte</th><th>Avg complete</th></tr></thead><tbody>" +
+    row("Multilingual v2", agg.multilingual) + row("Flash v2.5", agg.flash) + "</tbody></table>";
+}
+
+async function init() {
+  if (!session) { $("status").innerHTML = '<div class="warn">Please log in to the app (this same browser) with an admin account, then reload this page.</div>'; return; }
+  let info;
+  try { info = await api("GET"); } catch (e) { $("status").innerHTML = '<div class="warn">' + String(e.message).replace(/</g, "&lt;") + '</div>'; return; }
+  samples = info.samples;
+  const b = info.budget || {};
+  $("status").innerHTML = b.error ? '<span class="err">Budget status unavailable: ' + b.error + '</span>' :
+    "<b>Monthly ElevenLabs budget</b> (" + b.month + "): used by the app <b>" + b.usedByApp + "</b> of " + b.budget + " credits · voice pauses at " + b.stopAt + " (" + b.stopPercent + "%) · " +
+    (typeof b.elevenLabsAccount === "object" ? "ElevenLabs account counter: " + b.elevenLabsAccount.used + " / " + b.elevenLabsAccount.limit : "account counter not readable with this API key");
+  const e = info.estimate;
+  $("estimate").textContent = "All clips ≈ " + e.multilingualCreditsAllSamplesBothVoices + " credits (Multilingual) + " + e.flashCreditsAllSamplesBothVoices + " credits (Flash) = " + (e.multilingualCreditsAllSamplesBothVoices + e.flashCreditsAllSamplesBothVoices) + " credits";
+  const tb = document.querySelector("#grid tbody");
+  for (const voice of ["male", "female"]) {
+    const h = document.createElement("tr"); h.innerHTML = '<td colspan="3" style="background:#f1f5f9"><b>Arabic ' + voice + ' voice</b> <span class="muted">(' + info.voices[voice] + ')</span></td>'; tb.appendChild(h);
+    for (const s of samples) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = '<td class="ar"><span class="pill" style="direction:ltr">' + s.register + '</span><br>' + s.text + '</td>' +
+        ["multilingual", "flash"].map(m => '<td id="' + cellId(voice, s.id, m) + '"><button class="secondary">Generate</button><div class="out"></div></td>').join("");
+      tb.appendChild(tr);
+      for (const m of ["multilingual", "flash"]) $(cellId(voice, s.id, m)).querySelector("button").onclick = () => generate(voice, s.id, m);
+    }
+  }
+  $("grid").style.display = "table"; $("btnAll").disabled = false;
+  $("btnAll").onclick = async () => {
+    $("btnAll").disabled = true;
+    for (const voice of ["male", "female"]) for (const s of samples) for (const m of ["multilingual", "flash"]) { const ok = await generate(voice, s.id, m); if (!ok && /budget|QUOTA|MONTHLY/i.test($(cellId(voice, s.id, m)).textContent)) { $("btnAll").disabled = false; return; } }
+    $("btnAll").disabled = false;
+  };
+}
+init();
+</script>
+</body>
+</html>

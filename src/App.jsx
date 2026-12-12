@@ -900,9 +900,9 @@ function ClinicalCases({ progress, setProgress, user }) {
 ══════════════════════════════════════════ */
 
 /* ══════════════════════════════════════════════════════════════════
-   OSCE PATIENT PROFILE GENERATOR
-   Generates a realistic Arabic patient identity for each station.
-   Profile is randomised each time a station is started.
+   OSCE PATIENT PROFILE GENERATOR (legacy fallback only)
+   The five stations use the fixed STATION_PATIENTS table below (single source of truth).
+   This randomised generator is kept only as a fallback for a station category with no table entry.
 ══════════════════════════════════════════════════════════════════ */
 
 const ARABIC_NAMES = {
@@ -1010,14 +1010,14 @@ function buildPersonaWithProfile(station, profile) {
    trainingLevel === "trainee". No domain hints given to the candidate.
 ══════════════════════════════════════════════════════════════════ */
 
-// ── Trainee patients: SINGLE SOURCE OF TRUTH ────────────────────────────────────────────────────────────
-// Trainee stations use the station's original patient (name + age from the station definition, occupation and
-// family facts from its persona/stem) — NOT the randomised student profile. The Patient Card, the station
-// instructions (stem), the AI patient persona, the Arabic/English voice gender and the examiner prompt all read
-// from this one table, so they cannot drift apart.
+// ── Station patients: SINGLE SOURCE OF TRUTH (Medical Student AND Trainee levels) ───────────────────────────
+// Each station has ONE fixed patient: the original scenario's name + age (from the station definition) with the occupation
+// and family facts taken from its persona/stem/presenting text — NOT a randomised profile. The Patient Card, the station
+// instructions (stem), the AI patient persona, the Arabic/English voice gender and the examiner prompt all read from this
+// one table, so they cannot drift apart.
 //   "derived" = not written in the original persona; chosen as the minimal fact consistent with it
 //   (e.g. "brought by his mother/wife", "pharmacy student, 24") and given to the AI persona too.
-const TRAINEE_PATIENTS = {
+const STATION_PATIENTS = {
   Psychosis:  { gender: "male",   occupation: "University student",        maritalStatus: "Single",  familyContext: "Lives with his family",   background: "You are single and live at home with your family." },                         // marital/living: derived
   Depression: { gender: "male",   occupation: "Pharmacist",                maritalStatus: "Married", familyContext: "Married with 4 children", background: "You are married with four children and live with your wife and children." },  // from persona: father of four, wife
   Mania:      { gender: "male",   occupation: "Businessman",               maritalStatus: "Married", familyContext: "Lives with his wife",     background: "You are married and live with your wife." },                                   // from persona/stem: wife; living derived
@@ -1025,8 +1025,8 @@ const TRAINEE_PATIENTS = {
   Anxiety:    { gender: "male",   occupation: "Secondary school teacher",  maritalStatus: "Married", familyContext: "Married with children",   background: "You are married and live with your wife and children." },                     // from persona: wife and kids
 };
 
-function buildTraineeProfile(station) {
-  const t = TRAINEE_PATIENTS[station.category];
+function buildStationProfile(station) {
+  const t = STATION_PATIENTS[station.category];
   if (!t) return generatePatientProfile(station); // unknown category: legacy behaviour
   const age = parseInt(station.patientAge, 10);
   const pronouns = t.gender === "male" ? { sub: "he", obj: "him", pos: "his" } : { sub: "she", obj: "her", pos: "her" };
@@ -1038,11 +1038,22 @@ function buildTraineeProfile(station) {
   };
 }
 
+// Medical Student persona: the station's original persona verbatim + the same social background as the Patient Card.
+function buildStudentPersona(station, profile) {
+  const t = STATION_PATIENTS[station.category];
+  if (!t) return buildPersonaWithProfile(station, profile); // unknown category: legacy behaviour
+  return [
+    station.patientPersona,
+    "SOCIAL BACKGROUND (consistent with the patient card shown to the candidate — answer consistently if asked): " + t.background,
+    profile?.hiddenPersonality,
+  ].filter(Boolean).join("\n\n");
+}
+
 // Station instructions shown to the candidate (card, reading screen, briefing) and used in the examiner prompt.
 function traineeStemText(station, profile) {
   const stem = TRAINEE_STEMS[station.category];
   if (!stem) return "You are the psychiatry resident. Assess the patient and determine appropriate next steps.";
-  const occ = (profile?.occupation ?? TRAINEE_PATIENTS[station.category]?.occupation ?? "patient").toLowerCase();
+  const occ = (profile?.occupation ?? STATION_PATIENTS[station.category]?.occupation ?? "patient").toLowerCase();
   return stem(profile?.firstName ?? station.patientName, profile ? profile.age + "-year-old" : station.patientAge, occ);
 }
 
@@ -1089,7 +1100,7 @@ PATIENT QUESTION — trigger this ONCE after the candidate has started exploring
 // Build the trainee-level AI patient persona:
 // base persona + trainee overlay for realism + existing hidden personality
 function buildTraineePersona(station, profile) {
-  const t = TRAINEE_PATIENTS[station.category];
+  const t = STATION_PATIENTS[station.category];
   const overlay = TRAINEE_PERSONA_OVERLAYS[station.category] ?? "";
   if (!t) { // unknown category: legacy behaviour
     const basePersona = buildPersonaWithProfile(station, profile);
@@ -2927,7 +2938,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   function selectStation(s) {
     consultationIdRef.current = newConsultationId();   // a fresh consultation attempt
     setStation(s);
-    setPatientProfile(trainingLevel === "trainee" ? buildTraineeProfile(s) : generatePatientProfile(s));
+    setPatientProfile(buildStationProfile(s));
     setMessages([]);
     setFeedback(null);
     setAudioUrls({});
@@ -2961,12 +2972,22 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   }
 
   // Visible, localized refusal messages (English / Arabic follows the patient-conversation language toggle).
-  function startMessage(kind, limit) {
+  // Daily counters reset at 00:00 UTC = 03:00 Saudi time (UTC+3, no DST). Between 00:00 and 03:00 Saudi time that moment is
+  // still "today", so the wording switches from "tomorrow" to "today" to stay accurate.
+  function startMessage(kind, limit, resetAt) {
     const ar = conversationLang === "ar";
-    const n = limit ?? "";
-    if (kind === "limit") return ar
-      ? "لقد استنفدت الحد اليومي للمحطات" + (n ? " (" + n + " محطات)" : "") + ". يتجدد الحد عند منتصف الليل بتوقيت UTC (الساعة 3:00 صباحاً بتوقيت السعودية). يرجى المحاولة غداً."
-      : "You have reached today's limit" + (n ? " of " + n + " OSCE stations" : " of OSCE stations") + ". It resets at midnight UTC (03:00 Saudi time). Please try again tomorrow.";
+    const n = Number.isInteger(limit) ? limit : null;
+    if (kind === "limit") {
+      const SAUDI_OFFSET_MS = 3 * 3600 * 1000;
+      const saudiDay = (t) => new Date(t + SAUDI_OFFSET_MS).toISOString().slice(0, 10);
+      const resetMs = Number.isFinite(Date.parse(resetAt)) ? Date.parse(resetAt) : (Math.floor(Date.now() / 86400000) + 1) * 86400000;
+      const sameDay = saudiDay(resetMs) === saudiDay(Date.now());
+      if (ar) {
+        const count = n === null ? "" : n === 1 ? "محطة واحدة" : n === 2 ? "محطتين" : n <= 10 ? n + " محطات" : n + " محطة";
+        return "لقد وصلت إلى الحد اليومي المسموح به" + (count ? " وهو " + count : "") + ". يمكنك بدء محطات جديدة " + (sameDay ? "اليوم" : "غدًا") + " الساعة 3 صباحًا بتوقيت السعودية.";
+      }
+      return "You have reached your daily limit of " + (n === null ? "" : n + " ") + (n === 1 ? "station" : "stations") + ". You can start new stations " + (sameDay ? "today" : "tomorrow") + " at 3:00 AM (Saudi time).";
+    }
     if (kind === "session") return ar
       ? "تعذّر التحقق من جلستك. يرجى تسجيل الدخول مرة أخرى والمحاولة."
       : "Your session could not be verified. Please log in again and retry.";
@@ -3025,7 +3046,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
 
         if (startRes.status === 429) {
           // Limit reached — block here, do not start the station
-          refuseStart(startMessage("limit", startData.limit));
+          refuseStart(startMessage("limit", startData.limit, startData.resetAt));
           return;
         }
         if (!startRes.ok || startData.charged !== true) {
@@ -3071,9 +3092,9 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
     const openingGreeting = trainingLevel === "trainee"
       ? "Hello, I'm the psychiatry doctor. I'd like to talk with you today and understand what has brought you here."
       : "Hello, I'm the medical student here to have a chat with you today. Is that okay?";
-    const activePersona = trainingLevel === "trainee"
-      ? (patientProfile ? buildTraineePersona(station, patientProfile) : station.patientPersona)
-      : (patientProfile ? buildPersonaWithProfile(station, patientProfile) : station.patientPersona);
+    const activePersona = patientProfile
+      ? (trainingLevel === "trainee" ? buildTraineePersona(station, patientProfile) : buildStudentPersona(station, patientProfile))
+      : station.patientPersona;
     try {
       const result = await askAI(
         "osce_msg",
@@ -3107,7 +3128,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       const result = await askAI(
         "osce_msg",
         newM.map(m => ({ role: m.role, content: m.content })),
-        { patientName: patientProfile?.firstName ?? station.patientName, stationTitle: station.title, diagnosis: station.diagnosis, persona: trainingLevel === "trainee" ? (patientProfile ? buildTraineePersona(station, patientProfile) : station.patientPersona) : (patientProfile ? buildPersonaWithProfile(station, patientProfile) : station.patientPersona), lang: conversationLang, trainingLevel },
+        { patientName: patientProfile?.firstName ?? station.patientName, stationTitle: station.title, diagnosis: station.diagnosis, persona: patientProfile ? (trainingLevel === "trainee" ? buildTraineePersona(station, patientProfile) : buildStudentPersona(station, patientProfile)) : station.patientPersona, lang: conversationLang, trainingLevel },
         session
       );
       const patientTs    = Date.now();
@@ -4229,7 +4250,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
       {limitError && (
         <div style={{ background:"#FEF2F2", border:"1px solid #FECACA", borderRadius:9, padding:"10px 14px", marginBottom:"1rem", fontSize:13, color:"#DC2626", display:"flex", alignItems:"flex-start", gap:8 }}>
           <span style={{ flexShrink:0 }}>⚠️</span>
-          <span>{limitError}</span>
+          <span dir="auto">{limitError}</span>
         </div>
       )}
       {remaining !== null && remaining >= 0 && (
