@@ -4,10 +4,11 @@
  * Checks that every configured ElevenLabs voice ID is accessible on the
  * account linked to ELEVENLABS_API_KEY.
  *
- * SECURITY: Requires a valid Supabase JWT (Authorization: Bearer <token>)
- * OR a ?secret=<DIAGNOSTIC_SECRET> query parameter.
- * See Vercel environment variable setup instructions in /docs/diagnostic-auth.md
+ * SECURITY: ADMIN ONLY — requires a valid Supabase JWT (Authorization: Bearer <token>)
+ * whose user id is listed in ADMIN_USER_IDS. Query-parameter secrets are not accepted.
  */
+
+import { isAdminUser } from "./_usageLimit.js";
 
 const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY;
 const SUPABASE_URL   = process.env.SUPABASE_URL;
@@ -47,14 +48,12 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "GET")    return res.status(405).json({ error: "GET only" });
 
-  // ── Auth: Supabase JWT or diagnostic secret ───────────────────────────────
-  const userId   = await verifyUser(req.headers.authorization);
-  const secretOk = process.env.DIAGNOSTIC_SECRET &&
-                   req.query?.secret === process.env.DIAGNOSTIC_SECRET;
-  if (!userId && !secretOk) {
-    return res.status(401).json({
-      error: "Unauthorized. Log in to the app or provide the diagnostic secret.",
-    });
+  // ── Auth: admin only (Supabase JWT whose user id is in ADMIN_USER_IDS). No query-parameter secrets. ──
+  const userId = await verifyUser(req.headers.authorization);
+  if (!userId) return res.status(401).json({ error: "Unauthorized. Log in to the app first." });
+  if (!isAdminUser(userId)) {
+    console.warn("[tts-check] non-admin access refused — user:", userId);
+    return res.status(403).json({ error: "Forbidden. Admin access only." });
   }
 
   if (!ELEVENLABS_KEY) {

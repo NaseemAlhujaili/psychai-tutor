@@ -2,7 +2,7 @@
  * /api/ai.js — Unified secure AI route for PsychAI Tutor
  */
 
-import { checkUsage, incrementUsage, DAILY_LIMITS } from "./_usageLimit.js";
+import { checkUsage, chargeUsage, incrementUsage, guardStationCall, isStationGuarded, INTERNAL_CALL, DAILY_LIMITS } from "./_usageLimit.js";
 
 const OPENAI_KEY    = process.env.OPENAI_API_KEY;
 const SUPABASE_URL  = process.env.SUPABASE_URL;
@@ -1325,27 +1325,42 @@ export default async function handler(req, res) {
   if (feature === "osce_score")         console.log("[osce_score] level:", cleanMeta.trainingLevel, "| checklist items:", Array.isArray(cleanMeta.checklist) ? cleanMeta.checklist.length : 0);
   if (feature === "osce_start_station") console.log("[osce_start_station] station:", cleanMeta.stationTitle ?? "unknown", "| user:", userId);
 
+  const usageUnavailable = (where, e) => {
+    // FAIL CLOSED: if limits cannot be verified, the request is refused — never silently allowed.
+    console.error(`[usage] FAIL-CLOSED (${where}) feature=${feature} user=${userId}:`, e && e.message);
+    return res.status(503).json({ error: "Usage service is temporarily unavailable. Please try again in a moment.", code: "USAGE_UNAVAILABLE" });
+  };
+
+  // Server-side station guard: chat / feedback / scoring are refused unless a station was
+  // actually started today (and capped per started station). Trusted in-process callers
+  // (the Preview-only validation suite) are exempt via an unforgeable Symbol marker.
+  if (isStationGuarded(feature) && !checkOnly && req[INTERNAL_CALL] !== true) {
+    let guard;
+    try { guard = await guardStationCall(userId, feature); }
+    catch (e) { return usageUnavailable("station-guard", e); }
+    if (!guard.allowed) {
+      console.warn("[usage] station guard refused —", feature, "| user:", userId, "|", guard.code);
+      return res.status(guard.code === "STATION_NOT_STARTED" ? 403 : 429).json({ error: guard.reason, code: guard.code });
+    }
+  }
+
   const limitKey = getLimitKey(feature);
   let usage = { allowed: true, used: 0, limit: null, remaining: null };
   if (limitKey) {
-    try { usage = await checkUsage(userId, limitKey); }
-    catch (e) { console.error("Usage check error:", e.message); }
+    // osce_start_station is charged atomically here (check + increment in one step).
+    const chargeNow = feature === "osce_start_station" && !checkOnly;
+    try { usage = chargeNow ? await chargeUsage(userId, limitKey) : await checkUsage(userId, limitKey); }
+    catch (e) { return usageUnavailable("check", e); }
     if (!usage.allowed) return res.status(429).json({ error: "You have reached today's AI practice limit. Please try again tomorrow.", code: "DAILY_LIMIT_REACHED", used: usage.used, limit: usage.limit, remaining: 0 });
   }
 
   if (checkOnly) return res.status(200).json({ allowed: usage.allowed, used: usage.used, limit: usage.limit, remaining: usage.remaining, adminBypass: usage.adminBypass ?? false });
 
-  // osce_start_station: charge the counter NOW and return — no AI call.
+  // osce_start_station: already charged atomically above — no AI call.
   // The frontend receives { charged: true, remaining } to confirm the slot was consumed.
   if (feature === "osce_start_station") {
-    if (limitKey) {
-      try { await incrementUsage(userId, limitKey); }
-      catch (e) { console.error("[ai] osce_start_station increment error:", e.message); }
-    }
-    const newUsed      = (usage.used ?? 0) + 1;
-    const newRemaining = usage.limit !== null ? Math.max(0, usage.limit - newUsed) : null;
-    console.log("[ai] osce_start_station charged — user:", userId, "| used:", newUsed, "/", usage.limit ?? "∞", "| adminBypass:", usage.adminBypass ?? false);
-    return res.status(200).json({ charged: true, used: newUsed, limit: usage.limit, remaining: newRemaining, adminBypass: usage.adminBypass ?? false });
+    console.log("[ai] osce_start_station charged — user:", userId, "| used:", usage.used, "/", usage.limit ?? "∞", "| adminBypass:", usage.adminBypass ?? false);
+    return res.status(200).json({ charged: true, used: usage.used, limit: usage.limit, remaining: usage.remaining, adminBypass: usage.adminBypass ?? false });
   }
 
   let systemPrompt;
@@ -1369,8 +1384,11 @@ export default async function handler(req, res) {
   }
 
   if (limitKey) {
+    // The check above already fails closed. Charging happens after a successful AI call (a failed
+    // call is not billed to the student); incrementUsage retries internally, so a failure here is rare
+    // and is logged loudly rather than discarding the answer the student already waited for.
     try { await incrementUsage(userId, limitKey); }
-    catch (e) { console.error("Usage increment error:", e.message); }
+    catch (e) { console.error("[usage] INCREMENT FAILED after successful AI call — feature:", feature, "user:", userId, "|", e.message); }
   }
 
   const newUsed = limitKey ? ((usage.used ?? 0) + 1) : null;

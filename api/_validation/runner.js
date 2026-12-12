@@ -74,6 +74,7 @@ export function createInProcessAskAI({ aiHandler, authHeader, sink }) {
   return async function askAI(feature, messages, meta /*, session */) {
     if (!ALLOWED_FEATURES.has(feature)) throw new Error(`validation suite may only call osce_score (got "${feature}")`);
     const req = { method: "POST", headers: { authorization: authHeader }, body: { feature, messages, meta } };
+    req[Symbol.for("psychai.internal.validation")] = true; // trusted in-process call: exempt from the student station guard (no HTTP request can set this)
     const res = makeRes();
     await aiHandler(req, res);
     if (res.statusCode !== 200 || typeof (res.body && res.body.text) !== "string") {

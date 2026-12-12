@@ -2915,7 +2915,12 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       console.error("[station] getSession failed:", e.message);
     }
 
-    if (session) {
+    if (!session) {
+      // Cannot prove who is starting → do not enter the station (limits can only be enforced with a session)
+      setLimitError("Your session could not be verified. Please log in again and retry.");
+      return;
+    }
+    {
       try {
         const startRes = await fetch("/api/ai", {
           method: "POST",
@@ -2934,11 +2939,18 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
           setLimitError(startData.error || "You have reached today's OSCE station limit (3 stations). Your limit resets at midnight UTC. Please try again tomorrow.");
           return;
         }
+        if (!startRes.ok || startData.charged !== true) {
+          // Limit service unavailable or any other refusal — fail closed: do not start the station
+          setLimitError(startData.error || "Could not verify your daily station allowance right now. Please try again in a moment.");
+          return;
+        }
         // Success — slot consumed; track remaining for the UI badge
         if (startData.remaining !== undefined) setRemaining(startData.remaining);
       } catch (e) {
-        // Network error on limit check — allow station to start (fail open)
-        console.warn("[station] osce_start_station failed (failing open):", e.message);
+        // Network error on limit check — fail closed: do not start the station
+        console.warn("[station] osce_start_station failed (not starting):", e.message);
+        setLimitError("Could not verify your daily station allowance. Please check your connection and try again.");
+        return;
       }
     }
 

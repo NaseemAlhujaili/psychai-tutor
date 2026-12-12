@@ -4,13 +4,15 @@
  * Diagnostic endpoint — identifies which OpenAI models are accessible to the
  * configured API key and replays targeted model requests to capture exact error bodies.
  *
- * SECURITY: Requires a valid Supabase JWT (Authorization: Bearer <token>).
+ * SECURITY: ADMIN ONLY — requires a valid Supabase JWT (Authorization: Bearer <token>)
+ * whose user id is listed in ADMIN_USER_IDS. Query-parameter secrets are not accepted.
  * Returns NO account metadata (key prefix, full model list) — only probe results
  * for the specific models listed in MODELS_TO_PROBE.
  *
- * Usage: GET /api/model-check  (with Authorization header from app session)
- * Or append ?secret=<DIAGNOSTIC_SECRET> for direct browser access during testing.
+ * Usage: GET /api/model-check  (with Authorization header from an admin app session)
  */
+
+import { isAdminUser } from "./_usageLimit.js";
 
 const TIMEOUT_MS = 15_000;
 
@@ -136,12 +138,12 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "GET")     return res.status(405).json({ error: "Method not allowed" });
 
-  // ── Auth: Supabase JWT or diagnostic secret ───────────────────────────────
+  // ── Auth: admin only (Supabase JWT whose user id is in ADMIN_USER_IDS). No query-parameter secrets. ──
   const userId = await verifyUser(req.headers.authorization);
-  const secretOk = process.env.DIAGNOSTIC_SECRET &&
-                   req.query?.secret === process.env.DIAGNOSTIC_SECRET;
-  if (!userId && !secretOk) {
-    return res.status(401).json({ error: "Unauthorized. Log in to the app or provide diagnostic secret." });
+  if (!userId) return res.status(401).json({ error: "Unauthorized. Log in to the app first." });
+  if (!isAdminUser(userId)) {
+    console.warn("[model-check] non-admin access refused — user:", userId);
+    return res.status(403).json({ error: "Forbidden. Admin access only." });
   }
 
   const apiKey = process.env.OPENAI_API_KEY;
@@ -149,7 +151,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "OPENAI_API_KEY not configured in Vercel environment." });
   }
 
-  console.log("[model-check] Diagnostic run —", userId ? `user ${userId}` : "secret auth");
+  console.log("[model-check] Diagnostic run — admin", userId);
 
   // Probe each target model in sequence (avoid burst rate-limiting)
   const probeResults = [];

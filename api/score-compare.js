@@ -16,11 +16,13 @@
  *   - Score spread (max − min across runs, coefficient of variation)
  *   - Side-by-side model comparison with equivalence verdict
  *
- * SECURITY: Requires Supabase JWT or ?secret=<DIAGNOSTIC_SECRET> query param.
+ * SECURITY: ADMIN ONLY — requires a Supabase JWT whose user id is in ADMIN_USER_IDS. No query-parameter secrets.
  * GET /api/score-compare                        → all stations, all tiers
  * GET /api/score-compare?station=Depression      → one station only
  * GET /api/score-compare?tier=poor               → one tier only (poor|average|excellent)
  */
+
+import { isAdminUser } from "./_usageLimit.js";
 
 const TIMEOUT_MS    = 50_000;
 const RUNS          = 3;         // runs per model per transcript
@@ -654,12 +656,12 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "GET")     return res.status(405).json({ error: "Method not allowed" });
 
-  // Auth
-  const userId   = await verifyUser(req.headers.authorization);
-  const secretOk = process.env.DIAGNOSTIC_SECRET &&
-                   req.query?.secret === process.env.DIAGNOSTIC_SECRET;
-  if (!userId && !secretOk) {
-    return res.status(401).json({ error: "Unauthorized. Log in or provide diagnostic secret." });
+  // ── Auth: admin only (Supabase JWT whose user id is in ADMIN_USER_IDS). No query-parameter secrets. ──
+  const userId = await verifyUser(req.headers.authorization);
+  if (!userId) return res.status(401).json({ error: "Unauthorized. Log in to the app first." });
+  if (!isAdminUser(userId)) {
+    console.warn("[score-compare] non-admin access refused — user:", userId);
+    return res.status(403).json({ error: "Forbidden. Admin access only." });
   }
 
   const apiKey = process.env.OPENAI_API_KEY;

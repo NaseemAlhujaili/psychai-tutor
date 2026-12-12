@@ -187,11 +187,16 @@ export default async function handler(req, res) {
 
   // 4. Server-side daily usage cap (via shared _usageLimit.js)
   //    Admin users (ADMIN_USER_IDS env var) bypass this check automatically.
-  let usageResult = { allowed: true, used: 0, limit: null, adminBypass: false };
+  let usageResult;
   try {
     usageResult = await checkUsage(userId, "tts");
   } catch (e) {
-    console.error("[tts] Usage check error (non-fatal, failing open):", e.message);
+    // FAIL CLOSED: if the cap cannot be verified, refuse. The client falls back to browser speech on TTS_UNAVAILABLE.
+    console.error("[tts] Usage check error (failing closed):", e.message);
+    return res.status(503).json({
+      error: "Voice service is temporarily unavailable. Voice will use browser speech instead.",
+      code:  "TTS_UNAVAILABLE",
+    });
   }
 
   if (!usageResult.allowed) {
@@ -210,7 +215,12 @@ export default async function handler(req, res) {
     await incrementUsage(userId, "tts");
     usageResult = { ...usageResult, used: (usageResult.used ?? 0) + 1 };
   } catch (e) {
-    console.error("[tts] Usage increment error (non-fatal):", e.message);
+    // Cannot record the call → do not spend ElevenLabs credit on an unmetered request.
+    console.error("[tts] Usage increment error (failing closed):", e.message);
+    return res.status(503).json({
+      error: "Voice service is temporarily unavailable. Voice will use browser speech instead.",
+      code:  "TTS_UNAVAILABLE",
+    });
   }
 
   // 5. Select voice and settings
