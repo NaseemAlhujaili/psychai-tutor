@@ -56,10 +56,16 @@ function headers() {
  * To set up: add ADMIN_USER_IDS=<your-user-uuid> to Vercel Preview env vars.
  * Find your UUID: open the app, then check Supabase Auth → Users.
  */
+// Tolerant parsing: separators , ; or whitespace; stray quotes pasted into the Vercel field; letter case.
+const normId = (v) => String(v).trim().replace(/^["']+|["']+$/g, "").toLowerCase();
+function adminIdList() {
+  return (process.env.ADMIN_USER_IDS ?? "").split(/[,;\s]+/).map(normId).filter(Boolean);
+}
+/** How many admin IDs are configured (a count only — IDs are never logged). */
+export function adminIdCount() { return adminIdList().length; }
 export function isAdminUser(userId) {
-  const admins = process.env.ADMIN_USER_IDS ?? "";
-  if (!admins.trim()) return false;
-  return admins.split(",").map(s => s.trim()).includes(userId);
+  if (!userId) return false;
+  return adminIdList().includes(normId(userId));
 }
 
 function requireConfig() {

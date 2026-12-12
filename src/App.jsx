@@ -2898,7 +2898,19 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   // always gets live values for station, user, patientProfile, etc.
   startStationRef.current = startStation;
 
+  // In-flight guard: the start request takes a moment before the view changes, so a second click
+  // (or the reading timer firing at the same time) must not charge the daily allowance twice.
+  const startingRef = useRef(false);
   async function startStation() {
+    if (startingRef.current) { console.log("[station] start already in progress — ignored"); return; }
+    startingRef.current = true;
+    try { await runStartStation(); } finally { startingRef.current = false; }
+  }
+
+  // When a start is refused, go back to the station list — the only screen that renders the limit/error banner.
+  function refuseStart(message) { setLimitError(message); setView("list"); }
+
+  async function runStartStation() {
     console.log("[station] startStation() called — view:", view, "user:", !!user, "station:", station?.title);
     if (!user) { setLimitError("Please log in to use AI features."); return; }
 
@@ -2917,7 +2929,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
 
     if (!session) {
       // Cannot prove who is starting → do not enter the station (limits can only be enforced with a session)
-      setLimitError("Your session could not be verified. Please log in again and retry.");
+      refuseStart("Your session could not be verified. Please log in again and retry.");
       return;
     }
     {
@@ -2936,12 +2948,12 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
 
         if (startRes.status === 429) {
           // Limit reached — block here, do not start the station
-          setLimitError(startData.error || "You have reached today's OSCE station limit (3 stations). Your limit resets at midnight UTC. Please try again tomorrow.");
+          refuseStart("You have reached today's limit of " + (startData.limit ?? 3) + " OSCE stations. It resets at midnight UTC (03:00 Saudi time). Please try again tomorrow.");
           return;
         }
         if (!startRes.ok || startData.charged !== true) {
           // Limit service unavailable or any other refusal — fail closed: do not start the station
-          setLimitError(startData.error || "Could not verify your daily station allowance right now. Please try again in a moment.");
+          refuseStart(startData.error || "Could not verify your daily station allowance right now. Please try again in a moment.");
           return;
         }
         // Success — slot consumed; track remaining for the UI badge
@@ -2949,7 +2961,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       } catch (e) {
         // Network error on limit check — fail closed: do not start the station
         console.warn("[station] osce_start_station failed (not starting):", e.message);
-        setLimitError("Could not verify your daily station allowance. Please check your connection and try again.");
+        refuseStart("Could not verify your daily station allowance. Please check your connection and try again.");
         return;
       }
     }

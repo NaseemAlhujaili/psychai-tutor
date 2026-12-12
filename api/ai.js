@@ -2,7 +2,7 @@
  * /api/ai.js — Unified secure AI route for PsychAI Tutor
  */
 
-import { checkUsage, chargeUsage, incrementUsage, guardStationCall, isStationGuarded, INTERNAL_CALL, DAILY_LIMITS } from "./_usageLimit.js";
+import { checkUsage, chargeUsage, incrementUsage, guardStationCall, isStationGuarded, adminIdCount, INTERNAL_CALL, DAILY_LIMITS } from "./_usageLimit.js";
 
 const OPENAI_KEY    = process.env.OPENAI_API_KEY;
 const SUPABASE_URL  = process.env.SUPABASE_URL;
@@ -1351,6 +1351,10 @@ export default async function handler(req, res) {
     const chargeNow = feature === "osce_start_station" && !checkOnly;
     try { usage = chargeNow ? await chargeUsage(userId, limitKey) : await checkUsage(userId, limitKey); }
     catch (e) { return usageUnavailable("check", e); }
+    if (!usage.allowed) {
+      // Visible in Vercel runtime logs (was silent before): shows WHO hit the limit and whether any admin IDs are configured.
+      console.warn("[usage] DAILY_LIMIT_REACHED — feature:", limitKey, "| user:", userId, "| used:", usage.used, "/", usage.limit, "| adminIdsConfigured:", adminIdCount());
+    }
     if (!usage.allowed) return res.status(429).json({ error: "You have reached today's AI practice limit. Please try again tomorrow.", code: "DAILY_LIMIT_REACHED", used: usage.used, limit: usage.limit, remaining: 0 });
   }
 

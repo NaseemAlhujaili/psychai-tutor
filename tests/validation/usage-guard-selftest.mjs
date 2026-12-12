@@ -149,5 +149,29 @@ check("model-check: admin passes the auth gate", adminModel.statusCode !== 401 &
 const adminCompare = await call(scoreCompare, { method: "GET", token: "admin", query: { station: "NoSuchStation" } });
 check("score-compare: admin passes the auth gate (400 = unknown station, no model calls)", adminCompare.statusCode === 400, String(adminCompare.statusCode));
 
+console.log("I. admin ID matching tolerates how people paste it into Vercel");
+{
+  const saved = process.env.ADMIN_USER_IDS;
+  for (const [label, val] of [["quoted + uppercase + spaces", ' "ADMIN-1" , someone-else '], ["semicolon/newline separated", "x;\nadmin-1"], ["single quotes", "'admin-1'"]]) {
+    process.env.ADMIN_USER_IDS = val;
+    const r = await ask("admin", "osce_start_station");
+    check(`admin recognised: ${label}`, r.statusCode === 200 && r.body.adminBypass === true, JSON.stringify(r.body));
+  }
+  process.env.ADMIN_USER_IDS = "admin-10";
+  const near = await ask("admin", "osce_start_station");
+  check("near-miss ID (admin-10 vs admin-1) is NOT treated as admin", near.body.adminBypass !== true, JSON.stringify(near.body));
+  process.env.ADMIN_USER_IDS = saved;
+}
+console.log("J. a refused start is logged and does not consume the allowance");
+{
+  const before = table.find(r => r.user_id === "user-1" && r.feature === "osce_start_station").count;
+  const warns = []; const w = console.warn; console.warn = (...a) => { warns.push(a.join(" ")); };
+  const r = await ask("u1", "osce_start_station");
+  console.warn = w;
+  check("429 returned", r.statusCode === 429 && r.body.code === "DAILY_LIMIT_REACHED");
+  check("counter unchanged by the refused request", table.find(x => x.user_id === "user-1" && x.feature === "osce_start_station").count === before);
+  check("warning logged with user id and adminIdsConfigured", warns.some(l => /DAILY_LIMIT_REACHED/.test(l) && /user-1/.test(l) && /adminIdsConfigured: 1/.test(l)), warns.join("|"));
+}
+
 console.log(`\n${fail === 0 ? "ALL PASSED" : "FAILURES"} — ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
