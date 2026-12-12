@@ -1010,14 +1010,50 @@ function buildPersonaWithProfile(station, profile) {
    trainingLevel === "trainee". No domain hints given to the candidate.
 ══════════════════════════════════════════════════════════════════ */
 
+// ── Trainee patients: SINGLE SOURCE OF TRUTH ────────────────────────────────────────────────────────────
+// Trainee stations use the station's original patient (name + age from the station definition, occupation and
+// family facts from its persona/stem) — NOT the randomised student profile. The Patient Card, the station
+// instructions (stem), the AI patient persona, the Arabic/English voice gender and the examiner prompt all read
+// from this one table, so they cannot drift apart.
+//   "derived" = not written in the original persona; chosen as the minimal fact consistent with it
+//   (e.g. "brought by his mother/wife", "pharmacy student, 24") and given to the AI persona too.
+const TRAINEE_PATIENTS = {
+  Psychosis:  { gender: "male",   occupation: "University student",        maritalStatus: "Single",  familyContext: "Lives with his family",   background: "You are single and live at home with your family." },                         // marital/living: derived
+  Depression: { gender: "male",   occupation: "Pharmacist",                maritalStatus: "Married", familyContext: "Married with 4 children", background: "You are married with four children and live with your wife and children." },  // from persona: father of four, wife
+  Mania:      { gender: "male",   occupation: "Businessman",               maritalStatus: "Married", familyContext: "Lives with his wife",     background: "You are married and live with your wife." },                                   // from persona/stem: wife; living derived
+  OCD:        { gender: "female", occupation: "Pharmacy student",          maritalStatus: "Single",  familyContext: "Lives with her family",   background: "You are single and live at home with your family." },                         // marital/living: derived
+  Anxiety:    { gender: "male",   occupation: "Secondary school teacher",  maritalStatus: "Married", familyContext: "Married with children",   background: "You are married and live with your wife and children." },                     // from persona: wife and kids
+};
+
+function buildTraineeProfile(station) {
+  const t = TRAINEE_PATIENTS[station.category];
+  if (!t) return generatePatientProfile(station); // unknown category: legacy behaviour
+  const age = parseInt(station.patientAge, 10);
+  const pronouns = t.gender === "male" ? { sub: "he", obj: "him", pos: "his" } : { sub: "she", obj: "her", pos: "her" };
+  return {
+    fullName: station.patientName, firstName: station.patientName,
+    age, gender: t.gender, occupation: t.occupation, maritalStatus: t.maritalStatus, familyContext: t.familyContext,
+    pronouns,
+    hiddenPersonality: HIDDEN_PERSONALITY_OVERLAYS[station.category] ?? "",
+  };
+}
+
+// Station instructions shown to the candidate (card, reading screen, briefing) and used in the examiner prompt.
+function traineeStemText(station, profile) {
+  const stem = TRAINEE_STEMS[station.category];
+  if (!stem) return "You are the psychiatry resident. Assess the patient and determine appropriate next steps.";
+  const occ = (profile?.occupation ?? TRAINEE_PATIENTS[station.category]?.occupation ?? "patient").toLowerCase();
+  return stem(profile?.firstName ?? station.patientName, profile ? profile.age + "-year-old" : station.patientAge, occ);
+}
+
 // Board-style station stems — functions that accept the actual patient name & age.
 // Keeps the stem consistent with whatever name/age the patient card shows.
 const TRAINEE_STEMS = {
-  Psychosis:  (name, age) => `You are the psychiatry resident in the inpatient assessment unit. A ${age} university student has been brought by his family. The family reports 4 months of progressive social withdrawal, dropped out of university, and behaviour that has become 'strange' — they found papers on his desk with diagrams of surveillance devices. The patient agreed to come but minimises the concerns.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
-  Depression: (name, age) => `You are the psychiatry resident in the liaison psychiatry service. A ${age} pharmacist has been referred by his family physician for fatigue and poor sleep. Medical investigations are normal. His wife called the GP last week expressing concern but would not say why.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
-  Mania:      (name, age) => `You are the psychiatry resident on call in the psychiatric emergency department. A ${age} businessman has been brought by his wife. She reports he has not slept in 4 nights, has spent 80,000 riyals in 3 days, and has been calling people at 3 a.m. The patient is in the waiting area — you can hear him talking rapidly.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
-  OCD:        (name, age) => `You are the psychiatry resident in the outpatient clinic. A ${age} pharmacy student has been referred by her family physician. The referral reads: 'Distressed student — requesting psychiatric input. Difficulty at her training placement.' She appears embarrassed and reluctant to speak.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
-  Anxiety:    (name, age) => `You are the psychiatry resident in the GP liaison clinic. A ${age} secondary school teacher has been referred for persistent headaches and insomnia. All medical investigations including thyroid function are normal. He has attended his GP four times in the last 6 months.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
+  Psychosis:  (name, age, occ) => `You are the psychiatry resident in the inpatient assessment unit. A ${age} ${occ} has been brought by his family. The family reports 4 months of progressive social withdrawal, dropped out of university, and behaviour that has become 'strange' — they found papers on his desk with diagrams of surveillance devices. The patient agreed to come but minimises the concerns.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
+  Depression: (name, age, occ) => `You are the psychiatry resident in the liaison psychiatry service. A ${age} ${occ} has been referred by his family physician for fatigue and poor sleep. Medical investigations are normal. His wife called the GP last week expressing concern but would not say why.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
+  Mania:      (name, age, occ) => `You are the psychiatry resident on call in the psychiatric emergency department. A ${age} ${occ} has been brought by his wife. She reports he has not slept in 4 nights, has spent 80,000 riyals in 3 days, and has been calling people at 3 a.m. The patient is in the waiting area — you can hear him talking rapidly.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
+  OCD:        (name, age, occ) => `You are the psychiatry resident in the outpatient clinic. A ${age} ${occ} has been referred by her family physician. The referral reads: 'Distressed student — requesting psychiatric input. Difficulty at her training placement.' She appears embarrassed and reluctant to speak.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
+  Anxiety:    (name, age, occ) => `You are the psychiatry resident in the GP liaison clinic. A ${age} ${occ} has been referred for persistent headaches and insomnia. All medical investigations including thyroid function are normal. He has attended his GP four times in the last 6 months.\n\nYou have 10 minutes. Take a focused psychiatric history.`,
 };
 
 // Trainee patient persona modifier — wraps the base persona with board-level complexity.
@@ -1053,9 +1089,20 @@ PATIENT QUESTION — trigger this ONCE after the candidate has started exploring
 // Build the trainee-level AI patient persona:
 // base persona + trainee overlay for realism + existing hidden personality
 function buildTraineePersona(station, profile) {
-  const basePersona = buildPersonaWithProfile(station, profile);
+  const t = TRAINEE_PATIENTS[station.category];
   const overlay = TRAINEE_PERSONA_OVERLAYS[station.category] ?? "";
-  return overlay ? basePersona + "\n\n" + overlay : basePersona;
+  if (!t) { // unknown category: legacy behaviour
+    const basePersona = buildPersonaWithProfile(station, profile);
+    return overlay ? basePersona + "\n\n" + overlay : basePersona;
+  }
+  // The station's original persona already matches the trainee patient table, so it is used VERBATIM (no random
+  // name/age/occupation rewrite). Social background is added so answers match the Patient Card.
+  return [
+    station.patientPersona,
+    "SOCIAL BACKGROUND (consistent with the patient card shown to the candidate — answer consistently if asked): " + t.background,
+    profile?.hiddenPersonality,
+    overlay,
+  ].filter(Boolean).join("\n\n");
 }
 
 
@@ -2736,6 +2783,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
           category: station?.category ?? "default",
           lang:     currentLang,
           gender:   patientProfile?.gender ?? "male",   // selects Saud (male) or Lina (female) for Arabic
+          level:    trainingLevel,                       // trainee: male Depression/Anxiety patients get a male English voice
         }),
       });
 
@@ -2877,8 +2925,9 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   const timerColor = timer < 60 ? "#DC2626" : timer < 120 ? AMBER : TEAL;
 
   function selectStation(s) {
+    consultationIdRef.current = newConsultationId();   // a fresh consultation attempt
     setStation(s);
-    setPatientProfile(generatePatientProfile(s));
+    setPatientProfile(trainingLevel === "trainee" ? buildTraineeProfile(s) : generatePatientProfile(s));
     setMessages([]);
     setFeedback(null);
     setAudioUrls({});
@@ -2901,6 +2950,34 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   // In-flight guard: the start request takes a moment before the view changes, so a second click
   // (or the reading timer firing at the same time) must not charge the daily allowance twice.
   const startingRef = useRef(false);
+
+  // One id per consultation ATTEMPT (set when a station is selected / "New Attempt" is pressed). Every start request for
+  // the same attempt — double clicks, reading-timer + manual start, network retries — carries the same id, so the server
+  // charges the daily allowance once. Intentionally starting a new consultation generates a new id.
+  const consultationIdRef = useRef(null);
+  function newConsultationId() {
+    try { if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* fall through */ }
+    return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  }
+
+  // Visible, localized refusal messages (English / Arabic follows the patient-conversation language toggle).
+  function startMessage(kind, limit) {
+    const ar = conversationLang === "ar";
+    const n = limit ?? "";
+    if (kind === "limit") return ar
+      ? "لقد استنفدت الحد اليومي للمحطات" + (n ? " (" + n + " محطات)" : "") + ". يتجدد الحد عند منتصف الليل بتوقيت UTC (الساعة 3:00 صباحاً بتوقيت السعودية). يرجى المحاولة غداً."
+      : "You have reached today's limit" + (n ? " of " + n + " OSCE stations" : " of OSCE stations") + ". It resets at midnight UTC (03:00 Saudi time). Please try again tomorrow.";
+    if (kind === "session") return ar
+      ? "تعذّر التحقق من جلستك. يرجى تسجيل الدخول مرة أخرى والمحاولة."
+      : "Your session could not be verified. Please log in again and retry.";
+    if (kind === "network") return ar
+      ? "تعذّر التحقق من رصيدك اليومي من المحطات. يرجى التحقق من الاتصال والمحاولة مرة أخرى."
+      : "Could not verify your daily station allowance. Please check your connection and try again.";
+    return ar
+      ? "تعذّر التحقق من رصيدك اليومي من المحطات حالياً. لم يتم احتساب أي محطة. يرجى المحاولة بعد قليل."
+      : "Could not verify your daily station allowance right now. No station was used. Please try again in a moment.";
+  }
+
   async function startStation() {
     if (startingRef.current) { console.log("[station] start already in progress — ignored"); return; }
     startingRef.current = true;
@@ -2929,7 +3006,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
 
     if (!session) {
       // Cannot prove who is starting → do not enter the station (limits can only be enforced with a session)
-      refuseStart("Your session could not be verified. Please log in again and retry.");
+      refuseStart(startMessage("session"));
       return;
     }
     {
@@ -2940,7 +3017,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
           body: JSON.stringify({
             feature: "osce_start_station",
             messages: [],
-            meta: { stationTitle: station?.title ?? "unknown" },
+            meta: { stationTitle: station?.title ?? "unknown", consultationId: (consultationIdRef.current = consultationIdRef.current || newConsultationId()) },
           }),
         });
         const startData = await startRes.json();
@@ -2948,12 +3025,12 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
 
         if (startRes.status === 429) {
           // Limit reached — block here, do not start the station
-          refuseStart("You have reached today's limit of " + (startData.limit ?? 3) + " OSCE stations. It resets at midnight UTC (03:00 Saudi time). Please try again tomorrow.");
+          refuseStart(startMessage("limit", startData.limit));
           return;
         }
         if (!startRes.ok || startData.charged !== true) {
           // Limit service unavailable or any other refusal — fail closed: do not start the station
-          refuseStart(startData.error || "Could not verify your daily station allowance right now. Please try again in a moment.");
+          refuseStart(startMessage("unavailable"));
           return;
         }
         // Success — slot consumed; track remaining for the UI badge
@@ -2961,7 +3038,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       } catch (e) {
         // Network error on limit check — fail closed: do not start the station
         console.warn("[station] osce_start_station failed (not starting):", e.message);
-        refuseStart("Could not verify your daily station allowance. Please check your connection and try again.");
+        refuseStart(startMessage("network"));
         return;
       }
     }
@@ -3071,7 +3148,7 @@ Apply residency/board examination standards throughout.
 
 STATION: "${station.title}" — ${station.category}
 STATION STEM (what was shown to the candidate — no domain hints were given):
-${(TRAINEE_STEMS[station.category] ?? (() => "Assess the patient."))(patientProfile?.firstName ?? station.patientName, patientProfile ? patientProfile.age + "-year-old" : station.patientAge)}
+${traineeStemText(station, patientProfile)}
 
 TRUE DIAGNOSIS: ${station.diagnosis}
 FULL MARKING CRITERIA (used for evaluation, NOT shown to candidate):
@@ -3296,7 +3373,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           <button onClick={() => { setFeedback(null); setFeedbackRetryable(false); endAndGetFeedback(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔁 Retry Feedback</button>
         )}
         {/* Retry Station: starts a NEW station attempt — WILL charge the station counter */}
-        <button onClick={() => { unlockAudio(); setFeedback(null); setFeedbackRetryable(false); setMessages([]); startStation(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔄 New Attempt</button>
+        <button onClick={() => { unlockAudio(); consultationIdRef.current = newConsultationId(); setFeedback(null); setFeedbackRetryable(false); setMessages([]); startStation(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔄 New Attempt</button>
         </div>
 
         {/* Header */}
@@ -3721,10 +3798,6 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
     const urgent      = readingTimer <= 30;
     return (
       <div className="fade-in">
-        {/* ── Temporary debug overlay ── */}
-        <div style={{ fontFamily: "monospace", fontSize: 11, background: "#1e293b", color: "#94f0a0", padding: "6px 12px", borderRadius: 7, marginBottom: 8, lineHeight: 1.8 }}>
-          <strong>Debug</strong> | phase: <strong>reading</strong> | timer: <strong>{readingMins}:{String(readingSecs).padStart(2,"0")}</strong> | intervalActive: <strong>{String(!!readingTimerRef.current)}</strong> | station: <strong>{station?.title ?? "none"}</strong> | user: <strong>{user ? "✓" : "✗"}</strong>
-        </div>
         <div style={{ ...S.card, borderTop: `4px solid ${station.categoryColor}` }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
             <div>
@@ -3763,7 +3836,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           <div style={{ background: "#EDE9FE", borderRadius: 10, padding: "1rem 1.125rem", marginBottom: "1rem", borderLeft: "4px solid #7C3AED" }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#5B21B6", marginBottom: 8, textTransform: "uppercase", letterSpacing: .5 }}>📋 Station Instructions</div>
             <div style={{ fontSize: 14, color: "#1e293b", lineHeight: 1.85 }}>
-              {(TRAINEE_STEMS[station.category] ?? ((n, a) => `You are the psychiatry resident. Assess the patient and determine appropriate next steps.`))(patientProfile?.firstName ?? station.patientName, patientProfile ? patientProfile.age + "-year-old" : station.patientAge)}
+              {traineeStemText(station, patientProfile)}
             </div>
           </div>
           {/* Settings row — same toggles as briefing view */}
@@ -4060,7 +4133,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
             <div style={{ background: "#EDE9FE", borderRadius: 10, padding: "1rem 1.125rem", marginBottom: "1rem", borderLeft: "4px solid #7C3AED" }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#5B21B6", marginBottom: 8, textTransform: "uppercase", letterSpacing: .5 }}>📋 Station Instructions</div>
               <div style={{ fontSize: 14, color: "#1e293b", lineHeight: 1.85 }}>
-                {(TRAINEE_STEMS[station.category] ?? ((n, a) => "You are the psychiatry resident. Assess the patient and determine appropriate next steps."))(patientProfile?.firstName ?? station.patientName, patientProfile ? patientProfile.age + "-year-old" : station.patientAge)}
+                {traineeStemText(station, patientProfile)}
               </div>
             </div>
           ) : (

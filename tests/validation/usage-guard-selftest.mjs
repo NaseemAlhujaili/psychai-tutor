@@ -15,6 +15,7 @@ process.env.SUPABASE_ANON_KEY = "anon-not-real";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "service-not-real";
 process.env.ADMIN_USER_IDS = "admin-1";
 process.env.DIAGNOSTIC_SECRET = "legacy-secret";
+process.env.STATION_DAILY_LIMIT = "3"; // these mechanics checks were written for a limit of 3; the default (10) is covered by round3-selftest
 
 // ── in-memory Supabase stand-in ──────────────────────────────────────────────
 let table = [];            // ai_usage rows

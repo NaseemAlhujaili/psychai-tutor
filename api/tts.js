@@ -101,6 +101,13 @@ const ARABIC_VOICES = {
   male:   "zTcRBBu6y4yOo0AlR0sj",  // New Arabic male voice (Dec 2026)
   female: "XgwA88S7GusfDYlhZ3jt",  // Lina — Saudi female, natural
 };
+// Trainee stations only: the Depression (Tariq, pharmacist) and Anxiety (Mohammed, teacher) patients are MALE, but the
+// category map above assigns them female English voices. For trainee + male, use EXISTING male voice IDs instead.
+// (Student-level voices are unchanged. No new voice IDs are introduced.)
+const TRAINEE_MALE_ENGLISH_VOICE = {
+  Depression: "pqHfZKP75CvOlQylNhV4",  // Bill  — male, calm, grounded (existing)
+  Anxiety:    "nPczCjzI2devNBz1zQrb",  // Brian — male, neutral, professional (existing)
+};
 const ARABIC_VOICE_SETTINGS = { stability: 0.70, similarity_boost: 0.80, style: 0.10, use_speaker_boost: true };
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -170,6 +177,7 @@ export default async function handler(req, res) {
   const category = typeof body.category === "string" ? body.category    : "default";
   const lang     = typeof body.lang     === "string" ? body.lang        : "en";
   const gender   = typeof body.gender   === "string" ? body.gender      : "male";
+  const level    = typeof body.level    === "string" ? body.level       : "student";
   const isArabic = lang === "ar";
 
   if (!text) {
@@ -228,7 +236,7 @@ export default async function handler(req, res) {
   //    English: station-aware — Bill/Charlie/Sarah/Laura/Brian based on OSCE category
   const voiceId       = isArabic
     ? (ARABIC_VOICES[gender] ?? ARABIC_VOICES.male)
-    : (ENGLISH_VOICE_MAP[category] ?? ENGLISH_VOICE_MAP.default);
+    : ((level === "trainee" && gender === "male" && TRAINEE_MALE_ENGLISH_VOICE[category]) || ENGLISH_VOICE_MAP[category] || ENGLISH_VOICE_MAP.default);
   const voiceSettings = isArabic ? ARABIC_VOICE_SETTINGS : (ENGLISH_VOICE_SETTINGS[category] ?? ENGLISH_VOICE_SETTINGS.default);
   const spokenText    = shortenForSpeech(text, MAX_TTS_CHARS, isArabic);
 

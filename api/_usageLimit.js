@@ -3,6 +3,7 @@
  * Uses Supabase REST API with the service-role key (server-side only).
  *
  * Station limit design:
+ *   - Limit: STATION_DAILY_LIMIT env var (default 10/day); each consultation is charged once (idempotent, see chargeStationStart).
  *   - The counter is charged when the student STARTS a station (osce_start_station),
  *     not when they receive feedback. This guarantees that any station that was
  *     started always receives its full AI assessment, regardless of daily limit.
@@ -24,8 +25,18 @@
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+// Station allowance: STATION_DAILY_LIMIT (server-side env var, integer 1–1000), default 10 per user per day.
+// Covers Medical Student and Trainee levels together. Admins (ADMIN_USER_IDS) are unlimited.
+export const DEFAULT_STATION_DAILY_LIMIT = 10;
+export function stationDailyLimit() {
+  const raw = process.env.STATION_DAILY_LIMIT;
+  if (raw === undefined || String(raw).trim() === "") return DEFAULT_STATION_DAILY_LIMIT;
+  const n = Number(String(raw).trim());
+  return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : DEFAULT_STATION_DAILY_LIMIT;
+}
+
 export const DAILY_LIMITS = {
-  osce_start_station:     3,   // 3 OSCE stations per day (charged at Start, not at feedback)
+  get osce_start_station() { return stationDailyLimit(); }, // OSCE stations per day (charged once per consultation, at Start)
   ddx:                    5,   // 5 DDx analyses per day
   mcq:                    5,   // 5 MCQ generations per day
   mse:                    5,   // 5 MSE evaluations per day
@@ -126,6 +137,85 @@ async function consumeUsage(userId, feature, limit) {
     // counter changed under us — re-read and retry
   }
   throw new Error("Usage counter contention — could not update safely");
+}
+
+// ── Idempotent station charging ──────────────────────────────────────────────
+// Each consultation carries a client-generated id. The first request to present an id inserts a marker row
+// (feature "osce_cid:<id>"); the table's UNIQUE(user_id, feature, usage_date) makes that insert atomic. Any
+// repeat of the same id (double click, timer + manual start, network retry, duplicate request) finds the
+// marker and is NOT charged again. A new id (intentionally starting another consultation) is charged once.
+const CID_RE = /^[A-Za-z0-9-]{8,64}$/;
+export function isValidConsultationId(v) { return typeof v === "string" && CID_RE.test(v); }
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function insertRow(userId, feature, count, today) {
+  const now = new Date().toISOString();
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/ai_usage`, {
+    method:  "POST",
+    headers: { ...headers(), "Prefer": "return=minimal" },
+    body: JSON.stringify({ user_id: userId, feature, usage_date: today, count, created_at: now, updated_at: now }),
+  });
+  if (r.ok) return "created";
+  if (r.status === 409) return "exists";
+  throw new Error(`Usage insert HTTP ${r.status}`);
+}
+async function patchCount(id, count) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/ai_usage?id=eq.${id}`, {
+    method: "PATCH", headers: { ...headers(), "Prefer": "return=minimal" },
+    body: JSON.stringify({ count, updated_at: new Date().toISOString() }),
+  });
+  if (!r.ok) throw new Error(`Usage update HTTP ${r.status}`);
+}
+async function deleteRow(id) {
+  try { await fetch(`${SUPABASE_URL}/rest/v1/ai_usage?id=eq.${id}`, { method: "DELETE", headers: { ...headers(), "Prefer": "return=minimal" } }); }
+  catch (e) { console.error("[usage] marker cleanup failed:", e.message); }
+}
+
+/**
+ * Charge ONE station allowance for a consultation (atomic + idempotent).
+ * Returns { allowed, used, limit, remaining, adminBypass, replay }. Throws on backend failure (caller must deny).
+ * Without a consultationId the call is charged every time (safe default — never a bypass).
+ */
+export async function chargeStationStart(userId, consultationId) {
+  if (userId && isAdminUser(userId)) {
+    console.log(`[usage] Admin bypass — osce_start_station — user: ${userId}`);
+    return { allowed: true, used: 0, limit: null, remaining: null, adminBypass: true, replay: false };
+  }
+  requireConfig();
+  const FEATURE = "osce_start_station";
+  const limit = stationDailyLimit();
+  if (!consultationId) {
+    const r = await consumeUsage(userId, FEATURE, limit);
+    return { ...r, adminBypass: false, replay: false };
+  }
+
+  const today = todayUTC();
+  const key = "osce_cid:" + consultationId;
+  const created = await insertRow(userId, key, 0, today);
+
+  if (created === "exists") {
+    // Same consultation presented again. Wait briefly if the first request is still deciding.
+    let row = null;
+    for (let i = 0; i < 6; i++) {
+      row = await readRow(userId, key, today);
+      if (!row || (row.count ?? 0) >= 1) break;
+      await sleep(250);
+    }
+    const counter = await readRow(userId, FEATURE, today);
+    const used = counter?.count ?? 0;
+    if (!row) return { allowed: false, used, limit, remaining: Math.max(0, limit - used), adminBypass: false, replay: true }; // first attempt was refused
+    return { allowed: true, used, limit, remaining: Math.max(0, limit - used), adminBypass: false, replay: true };       // already charged
+  }
+
+  // First time this consultation id is seen → charge exactly once.
+  const marker = await readRow(userId, key, today);
+  let r;
+  try { r = await consumeUsage(userId, FEATURE, limit); }
+  catch (e) { if (marker) await deleteRow(marker.id); throw e; }
+  if (!r.allowed) { if (marker) await deleteRow(marker.id); return { ...r, adminBypass: false, replay: false }; }
+  try { if (marker) await patchCount(marker.id, 1); }
+  catch (e) { console.error("[usage] could not mark consultation as charged (charge stands):", e.message); }
+  return { ...r, adminBypass: false, replay: false };
 }
 
 /**

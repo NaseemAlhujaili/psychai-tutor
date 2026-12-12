@@ -2,7 +2,7 @@
  * /api/ai.js — Unified secure AI route for PsychAI Tutor
  */
 
-import { checkUsage, chargeUsage, incrementUsage, guardStationCall, isStationGuarded, adminIdCount, INTERNAL_CALL, DAILY_LIMITS } from "./_usageLimit.js";
+import { checkUsage, chargeUsage, chargeStationStart, isValidConsultationId, incrementUsage, guardStationCall, isStationGuarded, adminIdCount, INTERNAL_CALL, DAILY_LIMITS } from "./_usageLimit.js";
 
 const OPENAI_KEY    = process.env.OPENAI_API_KEY;
 const SUPABASE_URL  = process.env.SUPABASE_URL;
@@ -1349,7 +1349,10 @@ export default async function handler(req, res) {
   if (limitKey) {
     // osce_start_station is charged atomically here (check + increment in one step).
     const chargeNow = feature === "osce_start_station" && !checkOnly;
-    try { usage = chargeNow ? await chargeUsage(userId, limitKey) : await checkUsage(userId, limitKey); }
+    if (chargeNow && cleanMeta.consultationId !== undefined && !isValidConsultationId(cleanMeta.consultationId)) {
+      return res.status(400).json({ error: "Invalid consultation id.", code: "INVALID_CONSULTATION_ID" });
+    }
+    try { usage = chargeNow ? await chargeStationStart(userId, cleanMeta.consultationId) : await checkUsage(userId, limitKey); }
     catch (e) { return usageUnavailable("check", e); }
     if (!usage.allowed) {
       // Visible in Vercel runtime logs (was silent before): shows WHO hit the limit and whether any admin IDs are configured.
@@ -1363,8 +1366,8 @@ export default async function handler(req, res) {
   // osce_start_station: already charged atomically above — no AI call.
   // The frontend receives { charged: true, remaining } to confirm the slot was consumed.
   if (feature === "osce_start_station") {
-    console.log("[ai] osce_start_station charged — user:", userId, "| used:", usage.used, "/", usage.limit ?? "∞", "| adminBypass:", usage.adminBypass ?? false);
-    return res.status(200).json({ charged: true, used: usage.used, limit: usage.limit, remaining: usage.remaining, adminBypass: usage.adminBypass ?? false });
+    console.log("[ai] osce_start_station", usage.replay ? "REPLAY (not charged again)" : "charged", "— user:", userId, "| used:", usage.used, "/", usage.limit ?? "∞", "| adminBypass:", usage.adminBypass ?? false);
+    return res.status(200).json({ charged: true, replay: usage.replay === true, used: usage.used, limit: usage.limit, remaining: usage.remaining, adminBypass: usage.adminBypass ?? false });
   }
 
   let systemPrompt;
