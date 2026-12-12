@@ -146,7 +146,7 @@ for (const level of ["student", "trainee"]) for (const st of five) for (const la
   reset(); const p = M.buildStationProfile(st);
   const r = await speak("v-" + Math.random().toString(36).slice(2, 8), "Hello", { category: st.category, gender: p.gender, lang, level });
   const want = lang === "ar" ? (p.gender === "male" ? AR_M : AR_F) : EN_EXPECT[st.category];
-  check(`voice ${level}/${st.category}/${lang} (${p.gender}) → ${lang === "ar" ? (p.gender === "male" ? "Arabic male" : "Arabic female") : "gender-matched English voice"}`, r.statusCode === 200 && el.calls[0]?.voice === want, JSON.stringify([r.statusCode, el.calls[0]?.voice]));
+  check(`voice ${level}/${st.category}/${lang} (${p.gender}) → ${lang === "ar" ? (p.gender === "male" ? "Arabic male" : "Arabic female") : "gender-matched English voice"} on Flash v2.5`, r.statusCode === 200 && el.calls[0]?.voice === want && el.calls[0]?.body.model_id === "eleven_flash_v2_5", JSON.stringify([r.statusCode, el.calls[0]?.voice]));
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -199,10 +199,10 @@ reset();
 reset();
 { // tracking
   const r = await speak("u1", "Hello doctor"); // 12 chars
-  check("successful call → audio returned, 12 credits recorded server-side for this month", r.statusCode === 200 && ledger() === 12 && table.some(x => x.feature === "el_credits" && x.usage_date === month && x.user_id === "u1"), `ledger=${ledger()}`);
-  check("model used is still eleven_multilingual_v2 and voice IDs unchanged", el.calls[0].body.model_id === "eleven_multilingual_v2" && el.calls[0].voice === BILL);
+  check("successful call → audio returned, 6 credits (12 chars × 0.5, Flash v2.5) recorded server-side for this month", r.statusCode === 200 && ledger() === 6 && table.some(x => x.feature === "el_credits" && x.usage_date === month && x.user_id === "u1"), `ledger=${ledger()}`);
+  check("production model is eleven_flash_v2_5, voice ID and voice settings unchanged", el.calls[0].body.model_id === "eleven_flash_v2_5" && el.calls[0].voice === BILL && JSON.stringify(el.calls[0].body.voice_settings) === JSON.stringify({ stability: 0.75, similarity_boost: 0.65, style: 0.10, use_speaker_boost: true }));
   reset(); el.cost = 7; await speak("u1", "Hello doctor");
-  check("ledger uses the ACTUAL cost reported by ElevenLabs (character-cost header 7, not the 12 estimate)", ledger() === 7, `ledger=${ledger()}`);
+  check("ledger uses the ACTUAL cost reported by ElevenLabs (character-cost header 7, not the 6 estimate)", ledger() === 7, `ledger=${ledger()}`);
   reset(); el.mode = 500; const f1 = await speak("u1", "Hello doctor");
   check("ElevenLabs error → reservation released (0 credits), client gets a fallback code", f1.statusCode === 502 && f1.body.code === "TTS_UNAVAILABLE" && ledger() === 0, `ledger=${ledger()}`);
   reset(); el.mode = 402; const f2 = await speak("u1", "Hello doctor");
@@ -211,13 +211,13 @@ reset();
 reset();
 { // threshold
   process.env.ELEVENLABS_MONTHLY_CREDIT_BUDGET = "100"; process.env.ELEVENLABS_BUDGET_STOP_PERCENT = "100";
-  const t40 = "x".repeat(40);
+  const t40 = "x".repeat(80); // 80 chars = 40 Flash credits
   const r1 = await speak("u1", t40), r2 = await speak("u2", t40), r3 = await speak("u3", t40);
-  check("calls up to the threshold succeed (2 × 40 ≤ 100)", r1.statusCode === 200 && r2.statusCode === 200 && ledger() === 80);
+  check("calls up to the threshold succeed (2 × 40 credits ≤ 100)", r1.statusCode === 200 && r2.statusCode === 200 && ledger() === 80);
   check("call that would cross the threshold → 429 TTS_QUOTA_EXCEEDED (browser speech), ElevenLabs NOT called, ledger unchanged", r3.statusCode === 429 && r3.body.code === "TTS_QUOTA_EXCEEDED" && r3.body.reason === "MONTHLY_BUDGET" && el.calls.length === 2 && ledger() === 80, JSON.stringify([r3.statusCode, r3.body, el.calls.length, ledger()]));
   const ra = await speak("admin", t40);
   check("admin accounts are NOT exempt from the monthly budget", ra.statusCode === 429 && ra.body.reason === "MONTHLY_BUDGET");
-  const small = await speak("u4", "x".repeat(20));
+  const small = await speak("u4", "x".repeat(40));
   check("a smaller request that still fits is allowed (ledger 100 = threshold)", small.statusCode === 200 && ledger() === 100);
   const full = await speak("u4", "x");
   check("exactly at the threshold, the next request is refused", full.statusCode === 429);
@@ -226,13 +226,13 @@ reset();
 reset();
 { // concurrency: 12 users × 30 credits against a 100-credit threshold
   process.env.ELEVENLABS_MONTHLY_CREDIT_BUDGET = "100"; process.env.ELEVENLABS_BUDGET_STOP_PERCENT = "100"; el.delayMs = 5;
-  const rs = await Promise.all(Array.from({ length: 12 }, (_, i) => speak("c" + i, "y".repeat(30))));
+  const rs = await Promise.all(Array.from({ length: 12 }, (_, i) => speak("c" + i, "y".repeat(60))));
   const ok = rs.filter(r => r.statusCode === 200).length;
   check("12 concurrent requests: committed spend never exceeds the threshold (≤ 3 × 30 = 90 ≤ 100)", ok <= 3 && el.calls.length * 30 <= 100 && ledger() <= 100, `ok=${ok} calls=${el.calls.length} final=${ledger()}`);
   check("only paid-for requests reach ElevenLabs; final ledger = credits actually spent", ok <= 3 && el.calls.length === ok && ledger() === ok * 30, `ok=${ok} calls=${el.calls.length} ledger=${ledger()}`);
   check("every refused request got the browser-fallback code", rs.filter(r => r.statusCode !== 200).every(r => r.statusCode === 429 && r.body.code === "TTS_QUOTA_EXCEEDED"));
   const room = 100 - ledger();
-  const after = await speak("c-after", "z".repeat(Math.max(1, Math.min(10, room))));
+  const after = await speak("c-after", "z".repeat(Math.max(1, Math.min(10, room)) * 2));
   check("no stuck reservations: capacity left after the storm is still usable", room < 1 || after.statusCode === 200, `room=${room} status=${after.statusCode}`);
   delete process.env.ELEVENLABS_MONTHLY_CREDIT_BUDGET; delete process.env.ELEVENLABS_BUDGET_STOP_PERCENT; el.delayMs = 0;
 }
@@ -245,7 +245,7 @@ reset();
 reset();
 { // account counter second guard
   el.subscription = "readable"; el.subUsed = 26990; el.subLimit = 30000; budget._resetSubscriptionCache();
-  const r = await speak("u1", "x".repeat(20));
+  const r = await speak("u1", "x".repeat(40));
   check("ElevenLabs account counter near the limit (26,990/30,000) → refused before the plan is exhausted", r.statusCode === 429 && r.body.reason === "ACCOUNT_USAGE" && el.calls.length === 0 && ledger() === 0, JSON.stringify(r.body));
   el.subUsed = 100; budget._resetSubscriptionCache();
   const ok = await speak("u1", "Hello");
@@ -263,13 +263,13 @@ reset();
   check("long replies are still shortened to 500 chars before billing", long.statusCode === 200 && el.calls.at(-1).body.text.length <= 500);
 }
 reset();
-{ const r = await speak("admin", "Hello"); check("admin tracked in the ledger too (counts toward the shared budget)", r.statusCode === 200 && ledger() === 5); }
+{ const r = await speak("admin", "Hello"); check("admin tracked in the ledger too (counts toward the shared budget)", r.statusCode === 200 && ledger() === 3); }
 reset();
 { // admin status endpoint
   await speak("u1", "Hello doctor");
   const non = await call(ttsCheck, "u1", {}, "GET");
   const adm = await call(ttsCheck, "admin", {}, "GET");
-  check("tts-check stays admin-only and now reports the monthly budget", non.statusCode === 403 && adm.body?.budget?.usedByApp === 12 && adm.body.budget.stopAt === 27000 && adm.body.budget.voiceActive === true, JSON.stringify(adm.body?.budget));
+  check("tts-check stays admin-only and now reports the monthly budget", non.statusCode === 403 && adm.body?.budget?.usedByApp === 6 && adm.body.budget.stopAt === 27000 && adm.body.budget.voiceActive === true, JSON.stringify(adm.body?.budget));
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -299,13 +299,32 @@ reset();
 // ═════════════════════════════════════════════════════════════════════════════
 console.log("E. Wiring and preserved behaviour");
 const prodModel = fs.readFileSync("api/tts.js", "utf8");
-check("production TTS model unchanged (eleven_multilingual_v2)", /const TTS_MODEL\s*=\s*"eleven_multilingual_v2"/.test(prodModel));
+check("production TTS model is eleven_flash_v2_5 (approved) and credit estimate is derived from it", /const TTS_MODEL\s*=\s*"eleven_flash_v2_5"/.test(prodModel) && /estimateCredits\(spokenText\.length, TTS_MODEL\)/.test(prodModel) && budget.estimateCredits(200, "eleven_flash_v2_5") === 100);
 check("client still falls back to browser speech on TTS_QUOTA_EXCEEDED / TTS_UNAVAILABLE / 429 / 503", /errCode === "TTS_QUOTA_EXCEEDED" \|\| errCode === "TTS_UNAVAILABLE" \|\| res\.status === 429 \|\| res\.status === 503/.test(src));
 check("both levels build the persona from the single source", /buildStudentPersona\(station, patientProfile\)/.test(src) && !/buildPersonaWithProfile\(station, patientProfile\)/.test(src));
 check("limit banner renders RTL-safe (dir=auto) and no remaining-counter/progress UI was added", /<span dir="auto">\{limitError\}<\/span>/.test(src) && (src.match(/remaining today/g) || []).length === (before.match(/remaining today/g) || []).length);
 const page = fs.readFileSync("public/voice-compare.html", "utf8");
 check("comparison page: noindex; page load only reads the estimate (GET); credits are spent only by the Generate buttons (POST)", /noindex/.test(page) && (page.match(/api\("GET"\)/g) || []).length === 1 && (page.match(/api\("POST"/g) || []).length === 1 && /async function generate\(/.test(page));
 try { new Function(page.match(/<script>([\s\S]*)<\/script>/)[1]); check("comparison page script parses", true); } catch (e) { check("comparison page script parses", false, e.message); }
+
+console.log("F. Flash v2.5 switch — nothing else moved");
+{
+  let old = null; try { old = execSync("git show restore/pre-flash-7c6a497:api/tts.js", { maxBuffer: 16 * 1024 * 1024 }).toString(); } catch (e) {}
+  const block = (t, name) => t.match(new RegExp("(?:export )?const " + name + " = \\{[\\s\\S]*?\\};"))?.[0];
+  for (const name of ["ENGLISH_VOICE_MAP", "ENGLISH_VOICE_SETTINGS", "ARABIC_VOICES", "ARABIC_VOICE_SETTINGS"])
+    check(`${name} (voice IDs / settings) identical to the pre-switch checkpoint`, !!old && !!block(old, name) && block(old, name) === block(prodModel, name));
+  let appDiff = "x"; try { appDiff = execSync("git diff restore/pre-flash-7c6a497 -- src/App.jsx api/ai.js api/_usageLimit.js").toString(); } catch (e) {}
+  check("client (autoplay, timers, limit message) and scoring/usage server code unchanged by the model switch", appDiff === "", appDiff.slice(0, 80));
+  reset(); const en = await speak("f1", "a".repeat(250), { category: "Mania", gender: "male", lang: "en" });
+  check("250-character English reply bills 125 credits (Flash 0.5/char)", en.statusCode === 200 && ledger() === 125 && el.calls[0].body.model_id === "eleven_flash_v2_5", `ledger=${ledger()}`);
+  reset(); const ar = await speak("f1", "ب".repeat(400), { category: "Depression", gender: "male", lang: "ar" });
+  check("400-character Arabic reply bills 200 credits; 500-char cap still applies", ar.statusCode === 200 && ledger() === 200 && el.calls[0].voice === AR_M);
+  reset(); el.mode = 402; const q = await speak("f1", "Hello doctor");
+  check("credits exhausted at ElevenLabs → quota code → browser speech fallback, nothing billed", q.statusCode === 429 && q.body.code === "TTS_QUOTA_EXCEEDED" && ledger() === 0);
+  reset();
+  const sustain = Math.floor(27000 / (21 * 250 * 0.5));
+  console.log(`    (capacity at 90% of 30,000 credits ≈ ${sustain} typical voiced consultations/month: 21 replies × 250 chars × 0.5)`);
+}
 
 console.log(`\n${fail === 0 ? "ALL PASSED" : "FAILURES"} — ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

@@ -10,10 +10,9 @@
  *   - Audio is never stored — streamed directly to the client.
  *
  * Models:
- *   - eleven_multilingual_v2  → highest quality, emotionally rich, ~500ms latency
- *   - eleven_flash_v2_5       → ultra-low latency (~75ms), 0.5 credit/char (half the cost)
+ *   - eleven_flash_v2_5       → PRODUCTION (approved Dec 2026 after A/B listening test): low latency, 0.5 credit/char
+ *   - eleven_multilingual_v2  → previous model, 1 credit/char (kept for the admin comparison page only)
  *   Both support Arabic (Saudi Arabia / UAE) and English.
- *   Default: eleven_multilingual_v2 for clinical voice quality.
  *
  * Fallback:
  *   - On quota exceeded (402/429) or service error (5xx), returns JSON
@@ -34,10 +33,11 @@ const SUPABASE_URL   = process.env.SUPABASE_URL;
 const SUPABASE_ANON  = process.env.SUPABASE_ANON_KEY;
 
 // ── Model selection ───────────────────────────────────────────────────────────
-// Switch to "eleven_flash_v2_5" to halve character costs (0.5 credit vs 1.0).
-// Flash v2.5 also supports Arabic Saudi Arabia + all 29 multilingual_v2 languages.
-// eleven_multilingual_v2 = highest clinical voice quality (recommended for production)
-const TTS_MODEL    = "eleven_multilingual_v2";
+// Production model: eleven_flash_v2_5 (approved by Dr. Alhujaili after the Multilingual v2 vs Flash v2.5 listening test).
+// Costs 0.5 credit per character (half of eleven_multilingual_v2), and supports Arabic and English.
+// The monthly budget guard (_ttsBudget.js) derives its credit estimate from this model id, and settles to the actual
+// cost reported by ElevenLabs. Voice IDs and voice settings are unchanged.
+const TTS_MODEL    = "eleven_flash_v2_5";
 
 const MAX_TTS_CHARS      = 500;   // hard per-request cap (chars billed by ElevenLabs)
 // Daily TTS cap is now defined in _usageLimit.js DAILY_LIMITS["tts"] = 200

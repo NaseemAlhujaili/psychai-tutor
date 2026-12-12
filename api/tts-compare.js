@@ -3,7 +3,7 @@
  *
  * Uses the SAME Arabic voice IDs, voice settings and text rules as production (/api/tts) and a fixed list of sample
  * sentences, so the only difference between the two clips of a pair is the model. Nothing here changes the model used by
- * the app (production stays on eleven_multilingual_v2).
+ * the app (production uses eleven_flash_v2_5 since the listening test was approved).
  *
  *   GET  → { samples, models, voices, estimate, budget }       (no ElevenLabs credits spent)
  *   POST { sampleId, voice: "male"|"female", model: "multilingual"|"flash" }
