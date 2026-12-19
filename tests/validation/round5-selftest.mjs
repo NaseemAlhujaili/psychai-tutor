@@ -85,7 +85,7 @@ check("global touchend/click listener primes audio on any first tap", /addEventL
 check("one-time 'enable patient voice' prompt exists, EN + AR", /Tap here to enable patient voice/.test(app) && /اضغط هنا لتفعيل صوت المريض/.test(app));
 check("manual replay (🔊) path kept; newest-request-wins token prevents duplicate playback", /Replay patient voice/.test(app) && /playSeqRef/.test(app));
 check("TTS warm-up ping + latency instrumentation present", /warmTts/.test(app) && /\[tts-latency\]/.test(app));
-check("mobile top bar: section title is a button that opens the full section menu", /role="menu"/.test(app) && /className="mobile-only"/.test(app));
+check("top bar: section title is a button that opens the full section menu on mobile and desktop", /role="menu"/.test(app) && /aria-haspopup="menu"/.test(app) && /nav-menu-panel/.test(app));
 check("More drawer includes About", /\{ id: "about",\s+label: "About",\s+icon: "ℹ️" \}/.test(block(app, "const moreItems = [", "];") || ""));
 const removed = git(`diff ${TAG} -- src/App.jsx`).split("\n").filter(l => l.startsWith("-") && !l.startsWith("---"));
 check("no removed App.jsx line touches scoring / checklist / competency / feedback logic", !removed.some(l => /scor(e|ing)|checklist|competen|rubric|feedback|STATION_PATIENTS|DAILY|limit/i.test(l)), removed.filter(l => /scor(e|ing)|checklist|competen|rubric|feedback|STATION_PATIENTS|DAILY|limit/i.test(l)).slice(0, 3).join(" ⏎ "));

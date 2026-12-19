@@ -7972,22 +7972,20 @@ function TopBar({ setSearchOpen, section, setSection, user, userRole, onLogin, o
         </button>
       )}
 
-      {/* Desktop: plain title (the sidebar is the navigation) */}
-      <span className="hide-mobile" style={{ fontSize:20 }}>{current.icon}</span>
-      <span className="hide-mobile" style={{ fontWeight:700, fontSize:16, color:ACCENT_DARK, flex:1, fontFamily:"Georgia,serif", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.label}</span>
-
-      {/* Mobile: tappable title → section menu */}
-      <button className="mobile-only" onClick={() => setMenuOpen(v => !v)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={"Sections menu — " + current.label}
-        style={{ alignItems:"center", gap:8, flex:1, minWidth:0, height:40, padding:"0 8px", background:"transparent", border:"none", borderRadius:9, cursor:"pointer", color:ACCENT_DARK, fontFamily:"inherit", textAlign:"left" }}>
+      {/* Section title → section menu (desktop and mobile). The wrapper keeps the title left and pushes search/profile right, as before. */}
+      <div style={{ flex:1, minWidth:0, display:"flex", alignItems:"center" }}>
+      <button onClick={() => setMenuOpen(v => !v)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={"Sections menu — " + current.label}
+        style={{ display:"flex", alignItems:"center", gap:8, minWidth:0, maxWidth:"100%", height:40, padding:"0 8px", background:"transparent", border:"none", borderRadius:9, cursor:"pointer", color:ACCENT_DARK, fontFamily:"inherit", textAlign:"left" }}>
         <span style={{ fontSize:20, flexShrink:0 }}>{current.icon}</span>
         <span style={{ fontWeight:700, fontSize:16, fontFamily:"Georgia,serif", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.label}</span>
         <span style={{ fontSize:12, color:"#64748b", flexShrink:0, transform: menuOpen ? "rotate(180deg)" : "none" }}>▾</span>
       </button>
+      </div>
 
       {menuOpen && (
-        <div className="mobile-only" role="menu" onClick={() => setMenuOpen(false)}
+        <div role="menu" onClick={() => setMenuOpen(false)}
           style={{ position:"fixed", top:56, left:0, right:0, bottom:0, zIndex:280, background:"rgba(0,0,0,.35)", display:"block" }}>
-          <div onClick={e => e.stopPropagation()}
+          <div className="nav-menu-panel" onClick={e => e.stopPropagation()}
             style={{ width:"100%", alignSelf:"flex-start", background:"#fff", borderBottom:"1px solid #E8EEF4", borderRadius:"0 0 16px 16px", padding:"10px 8px 12px", display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:4, maxHeight:"calc(100vh - 56px - 70px)", overflowY:"auto", boxShadow:"0 8px 24px rgba(0,0,0,.12)" }}>
             {menuItems.map(item => {
               const active = section === item.id;
@@ -8736,6 +8734,7 @@ export default function App() {
           .bottom-nav{display:none!important;}
           .main-wrap{margin-left:${SIDEBAR_W}px;}
           .mobile-only{display:none!important;}
+          .nav-menu-panel{width:440px!important;margin:6px 0 0 ${SIDEBAR_W + 12}px!important;border-radius:14px!important;border:1px solid #E8EEF4;box-shadow:0 12px 32px rgba(15,23,42,.18);}
         }
         @media print{
           .sidebar,.bottom-nav{display:none!important;}

@@ -18,8 +18,8 @@ const realPlays = async h => (await h.playLog()).filter(e => e.kind === "tts");
 /* ───────── A. Navigation (390×844, touch) ───────── */
 await guard(async () => {
   const h = await startHarness({ bundleDir }); const { page } = h;
-  const topBtn = page.locator("button.mobile-only", { hasText: "Dashboard" });
-  ok("A1 top-bar section title is a real button on mobile", await topBtn.count() === 1 && await topBtn.isVisible());
+  const topBtn = page.locator('button[aria-haspopup="menu"]');
+  ok("A1 top-bar section title is a real button on mobile (aria-haspopup=menu)", await topBtn.count() === 1 && await topBtn.isVisible());
   await topBtn.tap(); await sleep(250);
   const menu = page.locator('[role="menu"]'); ok("A2 tapping 'Dashboard' opens the section menu", await menu.isVisible());
   const labels = (await menu.locator("button").allInnerTexts()).map(s => s.replace(/\s+/g, " ").trim());
@@ -29,16 +29,16 @@ await guard(async () => {
   await page.screenshot({ path: `/tmp/r5-nav-menu-${label}.png` });
   const targets = [["Clinical Cases", "Clinical Cases"], ["OSCE Simulator", "OSCE Simulator"], ["MSE Trainer", "MSE"], ["My Profile", "Profile"], ["Feedback", "Feedback"], ["About", "About"], ["Dashboard", "Welcome to PsychAI Tutor"]];
   for (const [btn, expectText] of targets) {
-    if (!(await menu.isVisible())) { await page.locator("button.mobile-only", { hasText: /▾/ }).first().tap(); await sleep(200); }
+    if (!(await menu.isVisible())) { await page.locator('button[aria-haspopup="menu"]').tap(); await sleep(200); }
     await page.locator('[role="menu"] button', { hasText: btn }).first().tap(); await sleep(350);
     const body = await page.locator("body").innerText();
-    const topLabel = (await page.locator("button.mobile-only", { hasText: /▾/ }).first().innerText()).replace(/\s+/g, " ");
+    const topLabel = (await page.locator('button[aria-haspopup="menu"]').innerText()).replace(/\s+/g, " ");
     ok(`A5 menu → ${btn} navigates`, body.includes(expectText) && !(await menu.isVisible()) && topLabel.includes(btn), `top bar now shows "${topLabel.trim()}"`);
   }
   // overlay tap & Escape close
-  await page.locator("button.mobile-only", { hasText: /▾/ }).first().tap(); await sleep(200);
+  await page.locator('button[aria-haspopup="menu"]').tap(); await sleep(200);
   await page.mouse.click(195, 800); await sleep(250); ok("A6 tapping outside the menu closes it", !(await menu.isVisible()));
-  await page.locator("button.mobile-only", { hasText: /▾/ }).first().tap(); await sleep(200); await page.keyboard.press("Escape"); await sleep(250);
+  await page.locator('button[aria-haspopup="menu"]').tap(); await sleep(200); await page.keyboard.press("Escape"); await sleep(250);
   ok("A7 Escape closes the menu", !(await menu.isVisible()));
   // bottom nav
   for (const [btn, expectText] of [["Home", "Welcome to PsychAI Tutor"], ["Cases", "Clinical Cases"], ["OSCE", "OSCE Simulator"], ["MSE", "MSE"]]) {
@@ -53,13 +53,41 @@ await guard(async () => {
   ok("A11 no JS errors during nav tests", h.errors.length === 0, h.errors.join("; "));
   await h.close();
 });
-/* A-desktop: unchanged desktop layout */
+/* A-desktop: same dropdown works at laptop width; layout unchanged */
 await guard(async () => {
   const h = await startHarness({ bundleDir, viewport: { width: 1280, height: 800 }, mobile: false }); const { page } = h;
-  ok("A12 desktop: mobile section button is hidden", !(await page.locator("button.mobile-only", { hasText: /▾/ }).first().isVisible()));
-  ok("A13 desktop: sidebar nav visible", await page.getByRole("button", { name: /OSCE Simulator/ }).first().isVisible());
-  ok("A14 desktop: bottom nav hidden", !(await page.getByRole("button", { name: /More$/ }).last().isVisible()));
-  await page.screenshot({ path: `/tmp/r5-desktop-${label}.png` });
+  const btn = page.locator('button[aria-haspopup="menu"]'); const menu = page.locator('[role="menu"]');
+  const hdrBefore = await page.locator("header").boundingBox(); const sideVisible = await page.getByRole("button", { name: /OSCE Simulator/ }).first().isVisible();
+  ok("D1 desktop: section title button present and visible", await btn.count() === 1 && await btn.isVisible());
+  ok("D2 desktop: sidebar still visible, bottom nav still hidden", sideVisible && !(await page.getByRole("button", { name: /More$/ }).last().isVisible()));
+  await btn.click(); await sleep(250);
+  ok("D3 desktop: clicking 'Dashboard' opens the dropdown", await menu.isVisible());
+  const labels = (await menu.locator("button").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
+  const want = ["Dashboard", "Clinical Cases", "OSCE Simulator", "MSE Trainer", "Differential Dx", "MCQ Practice", "Reference", "Analytics", "My Profile", "Feedback", "About"];
+  ok("D4 desktop: dropdown lists every navigation section", want.every(w => labels.some(l => l.includes(w))), labels.join(" | "));
+  const panel = await menu.locator(".nav-menu-panel").boundingBox();
+  ok("D5 desktop: panel is a compact popover right of the sidebar (not full width)", panel && panel.width <= 460 && panel.x >= 220, JSON.stringify(panel && { x: Math.round(panel.x), w: Math.round(panel.width) }));
+  await page.screenshot({ path: `/tmp/r5b-desktop-menu-${label}.png` });
+  for (const [name, expectText] of [["Clinical Cases", "Clinical Cases"], ["OSCE Simulator", "OSCE Simulator"], ["MSE Trainer", "MSE"], ["My Profile", "Profile"], ["Feedback", "Feedback"], ["About", "About"], ["Dashboard", "Welcome to PsychAI Tutor"]]) {
+    if (!(await menu.isVisible())) { await btn.click(); await sleep(200); }
+    await page.locator('[role="menu"] button', { hasText: name }).first().click(); await sleep(350);
+    const top = (await btn.innerText()).replace(/\s+/g, " ");
+    ok(`D6 desktop menu → ${name} navigates`, (await page.locator("body").innerText()).includes(expectText) && !(await menu.isVisible()) && top.includes(name), `top bar: "${top.trim()}"`);
+  }
+  await btn.click(); await sleep(200); await page.mouse.click(900, 600); await sleep(250); ok("D7 desktop: click outside closes the dropdown", !(await menu.isVisible()));
+  await btn.click(); await sleep(200); await page.keyboard.press("Escape"); await sleep(250); ok("D8 desktop: Escape closes the dropdown", !(await menu.isVisible()));
+  await page.getByRole("button", { name: /Clinical Cases/ }).first().click(); await sleep(300);
+  ok("D9 desktop: the sidebar still navigates as before", (await page.locator("body").innerText()).includes("Clinical Cases"));
+  const hdrAfter = await page.locator("header").boundingBox(); ok("D10 desktop: header size unchanged (56 px)", hdrBefore.height === 56 && hdrAfter.height === 56);
+  ok("D11 no JS errors on desktop", h.errors.length === 0, h.errors.join("; "));
+  await h.close();
+});
+/* A-tablet: just above the breakpoint */
+await guard(async () => {
+  const h = await startHarness({ bundleDir, viewport: { width: 701, height: 900 }, mobile: false }); const { page } = h;
+  await page.locator('button[aria-haspopup="menu"]').click(); await sleep(250);
+  const panel = await page.locator('[role="menu"] .nav-menu-panel').boundingBox();
+  ok("D12 701 px wide: dropdown opens and stays inside the viewport", await page.locator('[role="menu"]').isVisible() && panel.x + panel.width <= 701 + 1, JSON.stringify(panel && { x: Math.round(panel.x), w: Math.round(panel.width) }));
   await h.close();
 });
 
