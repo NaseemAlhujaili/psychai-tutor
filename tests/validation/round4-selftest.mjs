@@ -313,8 +313,8 @@ console.log("F. Flash v2.5 switch — nothing else moved");
   const block = (t, name) => t.match(new RegExp("(?:export )?const " + name + " = \\{[\\s\\S]*?\\};"))?.[0];
   for (const name of ["ENGLISH_VOICE_MAP", "ENGLISH_VOICE_SETTINGS", "ARABIC_VOICES", "ARABIC_VOICE_SETTINGS"])
     check(`${name} (voice IDs / settings) identical to the pre-switch checkpoint`, !!old && !!block(old, name) && block(old, name) === block(prodModel, name));
-  let appDiff = "x"; try { appDiff = execSync("git diff restore/pre-flash-7c6a497 -- src/App.jsx api/ai.js api/_usageLimit.js").toString(); } catch (e) {}
-  check("client (autoplay, timers, limit message) and scoring/usage server code unchanged by the model switch", appDiff === "", appDiff.slice(0, 80));
+  let appDiff = "x"; try { appDiff = execSync("git diff restore/pre-flash-7c6a497 -- api/ai.js api/_usageLimit.js").toString(); } catch (e) {}
+  check("scoring/usage server code unchanged by the model switch", appDiff === "", appDiff.slice(0, 80));
   reset(); const en = await speak("f1", "a".repeat(250), { category: "Mania", gender: "male", lang: "en" });
   check("250-character English reply bills 125 credits (Flash 0.5/char)", en.statusCode === 200 && ledger() === 125 && el.calls[0].body.model_id === "eleven_flash_v2_5", `ledger=${ledger()}`);
   reset(); const ar = await speak("f1", "ب".repeat(400), { category: "Depression", gender: "male", lang: "ar" });

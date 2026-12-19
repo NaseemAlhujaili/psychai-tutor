@@ -25,7 +25,7 @@
  *     Admin users in ADMIN_USER_IDS are exempt from the daily cap.
  */
 
-import { checkUsage, incrementUsage } from "./_usageLimit.js";
+import { chargeUsage } from "./_usageLimit.js";
 import { estimateCredits, reserveCredits, releaseCredits, settleCredits } from "./_ttsBudget.js";
 
 const ELEVENLABS_KEY = process.env.ELEVENLABS_API_KEY;
@@ -168,11 +168,17 @@ export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
+  // OPTIONS doubles as a free warm-up ping from the client (wakes this function + opens the connection). No auth, no credits.
   if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST")    return res.status(405).json({ error: "Method not allowed" });
 
+  // Per-stage timing → `Server-Timing` response header + one log line (browser DevTools → Network → Timing).
+  const t0 = Date.now(); const tm = {}; let tLast = t0;
+  const lap = (name) => { const n = Date.now(); tm[name] = n - tLast; tLast = n; };
+
   // 1. Auth — Supabase JWT required
   const userId = await verifyUser(req.headers.authorization);
+  lap("auth");
   if (!userId) {
     console.error("[tts] Unauthenticated request");
     return res.status(401).json({ error: "Authentication required" });
@@ -200,21 +206,31 @@ export default async function handler(req, res) {
     });
   }
 
-  // 4. Server-side daily usage cap (via shared _usageLimit.js)
-  //    Admin users (ADMIN_USER_IDS env var) bypass this check automatically.
-  let usageResult;
-  try {
-    usageResult = await checkUsage(userId, "tts");
-  } catch (e) {
-    // FAIL CLOSED: if the cap cannot be verified, refuse. The client falls back to browser speech on TTS_UNAVAILABLE.
-    console.error("[tts] Usage check error (failing closed):", e.message);
+  // 4. Pre-flight checks. They are independent of each other, so they run IN PARALLEL (previously they ran one after another,
+  //    ≈ 7 sequential database round trips before ElevenLabs was even called). Every check is still enforced and fails closed:
+  //    a) daily per-user voice cap — atomic check-and-count (admins in ADMIN_USER_IDS bypass this one only),
+  //    b) platform-wide MONTHLY ElevenLabs credit budget — reserve → verify total (applies to every account, admins included).
+  //    If either refuses or errors, the other's reservation is released and no ElevenLabs credit is spent.
+  const spokenText = shortenForSpeech(text, MAX_TTS_CHARS, isArabic);
+  const estimate   = estimateCredits(spokenText.length, TTS_MODEL);
+  const [dailyR, budgetR] = await Promise.allSettled([chargeUsage(userId, "tts"), reserveCredits(userId, estimate)]);
+  lap("preflight");
+
+  const budgetReserved = budgetR.status === "fulfilled" && budgetR.value.allowed === true;
+  const failClosed = (why, err) => {
+    console.error("[tts] " + why + " (failing closed → browser speech):", err?.message ?? err);
     return res.status(503).json({
       error: "Voice service is temporarily unavailable. Voice will use browser speech instead.",
       code:  "TTS_UNAVAILABLE",
     });
+  };
+  if (dailyR.status === "rejected") {
+    if (budgetReserved) await releaseCredits(userId, estimate);
+    return failClosed("Usage check error", dailyR.reason);
   }
-
+  let usageResult = dailyR.value;
   if (!usageResult.allowed) {
+    if (budgetReserved) await releaseCredits(userId, estimate);
     console.warn("[tts] Daily TTS cap reached for user:", userId, "| used:", usageResult.used, "| limit:", usageResult.limit);
     return res.status(429).json({
       error: `Daily voice limit reached (${usageResult.limit} per day). Voice will use browser speech instead.`,
@@ -223,45 +239,17 @@ export default async function handler(req, res) {
       limit: usageResult.limit,
     });
   }
-
-  // 4b. Platform-wide MONTHLY ElevenLabs credit budget (applies to every account, admins included).
-  //     Reserve the estimated credits first; if the monthly stop threshold would be crossed, answer with the
-  //     quota code so the client uses browser speech. The reservation is settled to the actual cost after the call.
-  const spokenText = shortenForSpeech(text, MAX_TTS_CHARS, isArabic);
-  const estimate   = estimateCredits(spokenText.length, TTS_MODEL);
-  try {
-    const reservation = await reserveCredits(userId, estimate);
-    if (!reservation.allowed) {
-      console.warn("[tts] Monthly ElevenLabs budget guard — voice paused | reason:", reservation.reason, "| used:", reservation.total, "| stop at:", reservation.threshold, "| budget:", reservation.budget);
-      return res.status(429).json({
-        error:  "Monthly voice budget reached. Voice will use browser speech instead.",
-        code:   "TTS_QUOTA_EXCEEDED",
-        reason: reservation.reason,
-      });
-    }
-  } catch (e) {
-    console.error("[tts] Budget ledger error (failing closed → browser speech):", e.message);
-    return res.status(503).json({
-      error: "Voice service is temporarily unavailable. Voice will use browser speech instead.",
-      code:  "TTS_UNAVAILABLE",
+  if (budgetR.status === "rejected") return failClosed("Budget ledger error", budgetR.reason);
+  const reservation = budgetR.value;
+  if (!reservation.allowed) {
+    console.warn("[tts] Monthly ElevenLabs budget guard — voice paused | reason:", reservation.reason, "| used:", reservation.total, "| stop at:", reservation.threshold, "| budget:", reservation.budget);
+    return res.status(429).json({
+      error:  "Monthly voice budget reached. Voice will use browser speech instead.",
+      code:   "TTS_QUOTA_EXCEEDED",
+      reason: reservation.reason,
     });
   }
   let creditsSettled = false;
-
-  // Increment counter before the ElevenLabs call so a crash mid-request still
-  // counts (prevents unbounded retries consuming quota).
-  try {
-    await incrementUsage(userId, "tts");
-    usageResult = { ...usageResult, used: (usageResult.used ?? 0) + 1 };
-  } catch (e) {
-    // Cannot record the call → do not spend ElevenLabs credit on an unmetered request.
-    await releaseCredits(userId, estimate);
-    console.error("[tts] Usage increment error (failing closed):", e.message);
-    return res.status(503).json({
-      error: "Voice service is temporarily unavailable. Voice will use browser speech instead.",
-      code:  "TTS_UNAVAILABLE",
-    });
-  }
 
   // 5. Select voice and settings
   //    Arabic: gender-aware — Saud (male) or Lina (female) based on patient profile
@@ -368,22 +356,33 @@ export default async function handler(req, res) {
       });
     }
 
-    // 7. Stream audio bytes back to client — identical response format to old OpenAI route
+    // 7. Return the audio. (ElevenLabs is called non-streaming: the full clip is generated before the first byte arrives;
+    //    Flash v2.5 generates faster than real time, so the buffered download is a small part of the total — see the
+    //    Server-Timing header. The client cannot start progressive playback on iPhone Safari anyway.)
     const audioArrayBuffer = await elRes.arrayBuffer();
     const audioBuffer      = Buffer.from(audioArrayBuffer);
-    // Replace the estimate with the actual credits ElevenLabs charged (header `character-cost`), if reported.
-    await settleCredits(userId, estimate, elRes.headers.get("character-cost"));
-    creditsSettled = true;
+    lap("elevenlabs");
+    const actualCost = elRes.headers.get("character-cost");
+    creditsSettled = true; // from here the reservation stands (estimate, or the actual cost once settled below)
 
     console.log("[tts] Success — bytes:", audioBuffer.length, "| voice:", voiceId, "| lang:", lang);
 
+    const timing = `auth;dur=${tm.auth}, preflight;dur=${tm.preflight}, elevenlabs;dur=${tm.elevenlabs}, total;dur=${Date.now() - t0}`;
+    console.log("[tts-timing]", timing, "| chars=" + spokenText.length, "| bytes=" + audioBuffer.length);
     res.setHeader("Content-Type",   "audio/mpeg");
     res.setHeader("Content-Length", audioBuffer.length);
     res.setHeader("Cache-Control",  "no-store");
+    res.setHeader("Server-Timing",  timing);
     // Expose quota info to client for optional display
     res.setHeader("X-TTS-Used",    String(usageResult.used));
     res.setHeader("X-TTS-Limit",   String(usageResult.limit ?? 200));
-    return res.status(200).end(audioBuffer);
+    res.status(200).end(audioBuffer);
+
+    // Replace the estimate with the actual credits ElevenLabs charged (header `character-cost`) AFTER the audio has been
+    // sent, so the two ledger round trips no longer delay playback. If the runtime stops before this finishes, the
+    // reservation simply stays at the (slightly conservative) estimate.
+    await settleCredits(userId, estimate, actualCost);
+    return;
 
   } catch (err) {
     clearTimeout(timer);

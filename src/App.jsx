@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "./supabaseClient.js";
+import { createPatientAudio } from "./patientAudio.js";
 
 /* ── DESIGN TOKENS ── */
 const ACCENT       = "#1E5FAD";
@@ -2545,34 +2546,40 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   const [ttsError, setTtsError]         = useState("");
   const [audioUrls, setAudioUrls]       = useState({}); // msgIndex -> objectURL
   const recognitionRef = useRef(null);
-  const audioRef       = useRef(null);  // current playing Audio instance
+  // ONE persistent, gesture-primed <audio> element plays every patient reply and replay (see patientAudio.js).
+  // This replaces the per-reply `new Audio()` + AudioContext approach, which could not unlock audio on iOS Safari.
+  const patientAudioRef = useRef(null);
+  if (!patientAudioRef.current) patientAudioRef.current = createPatientAudio();
   const ttsLockRef     = useRef(false); // prevents concurrent TTS fetches
   const playedIdsRef   = useRef(new Set()); // message IDs already played this session
-  // audioCtxRef — shared AudioContext created+resumed during the user gesture (Start button).
-  // Browsers block audio.play() after the gesture-trust window expires (~1-2s after click).
-  // By resuming a real AudioContext during the click itself, the browser marks this page as
-  // "user-approved for audio", allowing all subsequent Audio.play() calls to succeed.
-  const audioCtxRef    = useRef(null);
+  const playSeqRef     = useRef(0);     // newest playback request wins — a slow older reply never plays over a newer one
+  const pendingAudioRef = useRef(null); // clip waiting for the one-time "tap to enable patient voice" tap
+  const ttsWarmAtRef   = useRef(0);
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
-  // unlockAudio — call this synchronously inside any user-gesture handler (button click).
-  // Creates (or resumes) an AudioContext, which signals to the browser that the page has
-  // explicit audio permission. After this, Audio.play() succeeds even from async callbacks.
+  // unlockAudio — call synchronously inside any user-gesture handler (button click). Primes the persistent audio element
+  // (and the browser-speech fallback) so later, asynchronous replies can start without another tap.
   function unlockAudio() {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AC();
-      }
-      // Resume in case it was auto-suspended (Chrome suspends AudioContext by default)
-      if (audioCtxRef.current.state === "suspended") {
-        audioCtxRef.current.resume().catch(() => {});
-      }
-      console.log("[tts] Audio context unlocked — state:", audioCtxRef.current.state);
-    } catch (e) {
-      console.warn("[tts] unlockAudio failed:", e.message);
-    }
+    try { patientAudioRef.current.prime(); } catch (e) { console.warn("[tts] unlockAudio failed:", e.message); }
   }
+
+  // Warm the /api/tts function (cold start + TLS/HTTP connection) while the AI is still writing the opening reply.
+  // OPTIONS is answered before authentication and costs no credits.
+  function warmTts() {
+    const now = Date.now();
+    if (now - ttsWarmAtRef.current < 3 * 60 * 1000) return;
+    ttsWarmAtRef.current = now;
+    try { fetch("/api/tts", { method: "OPTIONS" }).catch(() => {}); } catch (_) {}
+  }
+
+  // Any real tap/click inside the simulator primes the audio element — this covers the reading-timer auto-start, which has
+  // no gesture of its own: the earlier tap (select station / Start now) has already unlocked playback.
+  useEffect(() => {
+    const prime = () => { try { patientAudioRef.current.prime(); } catch (_) {} };
+    document.addEventListener("touchend", prime, true);
+    document.addEventListener("click", prime, true);
+    return () => { document.removeEventListener("touchend", prime, true); document.removeEventListener("click", prime, true); };
+  }, []);
 
   const chatRef  = useRef(null);
   const timerRef = useRef(null);
@@ -2597,7 +2604,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
     }
 
     // Stop the patient's voice first — on mobile, playing audio blocks / pollutes the mic.
-    try { audioRef.current?.pause(); } catch (_) {}
+    try { patientAudioRef.current?.stop(); } catch (_) {}
 
     const rec = new SR();
     rec.lang = conversationLangRef.current === "ar" ? "ar-SA" : "en-US";
@@ -2668,29 +2675,21 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   async function playPatientAudio(text, msgId, msgIndex, session, isReplay) {
     if (!patientVoiceOn) return;
 
+    // Newest request wins: any slower, older reply that finishes later will not play over this one.
+    const mySeq = ++playSeqRef.current;
+
     // Always stop anything currently playing (ElevenLabs or browser synthesis)
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.src = "";
-      audioRef.current = null;
-    }
+    patientAudioRef.current.stop();
     if (window.speechSynthesis?.speaking) {
       window.speechSynthesis.cancel();
     }
 
-    // ── REPLAY path — user clicked 🔊, use cached URL or re-synthesise ────────
+    // ── REPLAY path — user clicked 🔊, use cached URL (same persistent element → no duplicate playback) ───────
     if (isReplay) {
       const cached = audioUrls[msgIndex];
       if (cached) {
-        const a = new Audio(cached);
-        audioRef.current = a;
-        const ctx = audioCtxRef.current;
-        const doReplay = () => a.play().catch(e => console.warn("[tts] replay error:", e.message));
-        if (ctx && ctx.state === "suspended") {
-          ctx.resume().then(doReplay).catch(doReplay);
-        } else {
-          doReplay();
-        }
+        pendingAudioRef.current = null;
+        patientAudioRef.current.play(cached).then(() => setAudioBlocked(false)).catch(e => console.warn("[tts] replay error:", e.message));
       }
       return;
     }
@@ -2780,6 +2779,9 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       }
     }
 
+    // Latency breakdown (visible in the browser console as "[tts-latency]" and in window.__ttsLatency).
+    const tl = { chars: text.length, start: performance.now() };
+
     try {
       console.log("[tts] Fetching ElevenLabs audio | lang=" + currentLang + " | msgId=" + msgId + " | chars=" + text.length);
 
@@ -2797,6 +2799,9 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
           level:    trainingLevel,                       // trainee: male Depression/Anxiety patients get a male English voice
         }),
       });
+
+      tl.headers = performance.now();
+      tl.server = res.headers.get("server-timing") || "";
 
       // ── Handle error responses from /api/tts ──────────────────────────────
       if (!res.ok) {
@@ -2829,6 +2834,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       }
 
       const blob = await res.blob().catch(e => { throw new Error("Blob read failed: " + e.message); });
+      tl.blob = performance.now();
       console.log("[tts] ✅ ElevenLabs audio blob received | size=" + blob.size + " bytes | voice=ElevenLabs (NOT browser fallback)");
       if (blob.size < 100) {
         console.error("[tts] Audio too small — falling back to browser");
@@ -2839,28 +2845,25 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
       const url = URL.createObjectURL(blob);
       setAudioUrls(prev => ({ ...prev, [msgIndex]: url }));
 
-      const a = new Audio(url);
-      audioRef.current = a;
+      // A newer reply / replay / view change took over while this clip was downloading → keep it cached, do not auto-play.
+      if (mySeq !== playSeqRef.current) return;
 
-      // Resume the AudioContext (if present) immediately before play().
-      // This keeps the audio pipeline "warm" across the async gap since the user gesture.
-      const ctx = audioCtxRef.current;
-      const playNow = () => {
-        a.play().catch(e => {
-          console.warn("[tts] Autoplay blocked:", e.message);
-          // Show replay hint only if the Audio object is still the active one
-          if (audioRef.current === a) {
-            setTtsError(isAr
-              ? "انقر 🔊 لسماع المريض"
-              : "Tap 🔊 to hear the patient.");
-          }
-        });
-      };
-      if (ctx && ctx.state === "suspended") {
-        ctx.resume().then(playNow).catch(playNow);
-      } else {
-        playNow();
-      }
+      tl.playCall = performance.now();
+      patientAudioRef.current.play(url).then(() => {
+        tl.playing = performance.now();
+        const r = (n) => Math.round(n);
+        const row = { chars: tl.chars, requestToHeadersMs: r(tl.headers - tl.start), downloadMs: r(tl.blob - tl.headers), blobToPlayCallMs: r(tl.playCall - tl.blob), playCallToSoundMs: r(tl.playing - tl.playCall), totalMs: r(tl.playing - tl.start), server: tl.server };
+        console.log("[tts-latency]", row);
+        (window.__ttsLatency = window.__ttsLatency || []).push(row);
+        if (window.__ttsLatency.length > 30) window.__ttsLatency.shift();
+      }).catch(e => {
+        console.warn("[tts] Autoplay blocked:", e.name, e.message);
+        if (mySeq !== playSeqRef.current) return;
+        if (e && e.name === "AbortError") return; // interrupted by a newer playback, not a block
+        // Browser refused to start sound without a tap → ONE clear prompt; the tap plays this clip and unlocks later replies.
+        pendingAudioRef.current = url;
+        setAudioBlocked(true);
+      });
 
     } catch (err) {
       console.error("[tts] playPatientAudio error:", err.message);
@@ -2879,7 +2882,10 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
     if (view !== "active") {
       Object.values(audioUrls).forEach(url => URL.revokeObjectURL(url));
       setAudioUrls({});
-      if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; audioRef.current = null; }
+      playSeqRef.current++;                    // cancel any in-flight auto-play
+      patientAudioRef.current.stop();          // the element itself is kept (it stays unlocked)
+      pendingAudioRef.current = null;
+      setAudioBlocked(false);
       ttsLockRef.current = false;
       playedIdsRef.current.clear();
     }
@@ -2936,6 +2942,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   const timerColor = timer < 60 ? "#DC2626" : timer < 120 ? AMBER : TEAL;
 
   function selectStation(s) {
+    unlockAudio(); warmTts();                           // card tap is a real gesture: unlock patient audio for the rest of the page
     consultationIdRef.current = newConsultationId();   // a fresh consultation attempt
     setStation(s);
     setPatientProfile(buildStationProfile(s));
@@ -3011,6 +3018,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   async function runStartStation() {
     console.log("[station] startStation() called — view:", view, "user:", !!user, "station:", station?.title);
     if (!user) { setLimitError("Please log in to use AI features."); return; }
+    warmTts(); // wake the voice function while the opening reply is being written
 
     // ── Limit check + charge BEFORE transitioning to the active view ─────────
     // We get the session first (needed for the auth header), then call
@@ -4016,6 +4024,19 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
               <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#7C3AED", display: "inline-block", animation: "pulse 1s infinite" }} />
               Generating patient voice…
             </div>
+          )}
+          {audioBlocked && (
+            <button
+              dir="auto"
+              onClick={() => {
+                // One-time activation: this tap plays the waiting clip and unlocks every later reply.
+                const url = pendingAudioRef.current; pendingAudioRef.current = null; setAudioBlocked(false);
+                if (url) patientAudioRef.current.play(url).catch(() => { pendingAudioRef.current = url; setAudioBlocked(true); });
+                else unlockAudio();
+              }}
+              style={{ display: "block", width: "100%", textAlign: "center", fontSize: 13.5, fontWeight: 600, color: "#fff", background: station.categoryColor, border: "none", borderRadius: 10, padding: "10px 12px", margin: "6px 0 0", cursor: "pointer", fontFamily: "inherit" }}>
+              {conversationLang === "ar" ? "🔊 اضغط هنا لتفعيل صوت المريض" : "🔊 Tap here to enable patient voice"}
+            </button>
           )}
           {ttsError && (
             <div style={{ fontSize: 11.5, color: "#B45309", background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: 7, padding: "5px 10px", margin: "2px 0 0 2px" }}>
@@ -7878,6 +7899,7 @@ function BottomNav({ section, setSection, userRole }) {
     { id: "analytics",label: "Analytics",       icon: "📊" },
     { id: "profile",  label: "My Profile",      icon: "👤" },
     { id: "feedback", label: "Feedback",        icon: "⭐" },
+    { id: "about",    label: "About",           icon: "ℹ️" },
     ...(userRole === "educator" ? [{ id: "educator", label: "Educator", icon: "🏫" }] : []),
   ];
 
@@ -7925,9 +7947,19 @@ function BottomNav({ section, setSection, userRole }) {
   );
 }
 
-function TopBar({ setSearchOpen, section, setSection, user, onLogin, onLogout, onProfile }) {
+function TopBar({ setSearchOpen, section, setSection, user, userRole, onLogin, onLogout, onProfile }) {
   const current = NAV_ITEMS.find(n => n.id === section) || { icon:"⊞", label:"Dashboard" };
   const isHome = section === "home";
+  // Mobile: the section title ("⊞ Dashboard") is a button that opens the full section menu (the desktop sidebar is hidden on phones).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuItems = NAV_ITEMS.filter(item => item.id !== "educator" || userRole === "educator");
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+  useEffect(() => { setMenuOpen(false); }, [section]);
   return (
     <header style={{ height:56, background:"#fff", borderBottom:"1px solid #E8EEF4", display:"flex", alignItems:"center", padding:"0 1rem", gap:10, position:"sticky", top:0, zIndex:150, boxShadow:"0 1px 4px rgba(0,0,0,.04)" }}>
 
@@ -7940,8 +7972,36 @@ function TopBar({ setSearchOpen, section, setSection, user, onLogin, onLogout, o
         </button>
       )}
 
-      <span style={{ fontSize:20 }}>{current.icon}</span>
-      <span style={{ fontWeight:700, fontSize:16, color:ACCENT_DARK, flex:1, fontFamily:"Georgia,serif", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.label}</span>
+      {/* Desktop: plain title (the sidebar is the navigation) */}
+      <span className="hide-mobile" style={{ fontSize:20 }}>{current.icon}</span>
+      <span className="hide-mobile" style={{ fontWeight:700, fontSize:16, color:ACCENT_DARK, flex:1, fontFamily:"Georgia,serif", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.label}</span>
+
+      {/* Mobile: tappable title → section menu */}
+      <button className="mobile-only" onClick={() => setMenuOpen(v => !v)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={"Sections menu — " + current.label}
+        style={{ alignItems:"center", gap:8, flex:1, minWidth:0, height:40, padding:"0 8px", background:"transparent", border:"none", borderRadius:9, cursor:"pointer", color:ACCENT_DARK, fontFamily:"inherit", textAlign:"left" }}>
+        <span style={{ fontSize:20, flexShrink:0 }}>{current.icon}</span>
+        <span style={{ fontWeight:700, fontSize:16, fontFamily:"Georgia,serif", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{current.label}</span>
+        <span style={{ fontSize:12, color:"#64748b", flexShrink:0, transform: menuOpen ? "rotate(180deg)" : "none" }}>▾</span>
+      </button>
+
+      {menuOpen && (
+        <div className="mobile-only" role="menu" onClick={() => setMenuOpen(false)}
+          style={{ position:"fixed", top:56, left:0, right:0, bottom:0, zIndex:280, background:"rgba(0,0,0,.35)", display:"block" }}>
+          <div onClick={e => e.stopPropagation()}
+            style={{ width:"100%", alignSelf:"flex-start", background:"#fff", borderBottom:"1px solid #E8EEF4", borderRadius:"0 0 16px 16px", padding:"10px 8px 12px", display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:4, maxHeight:"calc(100vh - 56px - 70px)", overflowY:"auto", boxShadow:"0 8px 24px rgba(0,0,0,.12)" }}>
+            {menuItems.map(item => {
+              const active = section === item.id;
+              return (
+                <button key={item.id} role="menuitem" onClick={() => { setSection(item.id); setMenuOpen(false); }}
+                  style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:3, minHeight:64, padding:"8px 4px", background: active ? ACCENT_LIGHT : "transparent", border:"none", borderRadius:10, cursor:"pointer", color: active ? ACCENT : "#475569", fontFamily:"inherit" }}>
+                  <span style={{ fontSize:22 }}>{item.icon}</span>
+                  <span style={{ fontSize:11, fontWeight: active ? 700 : 500, textAlign:"center", lineHeight:1.2 }}>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <button onClick={() => setSearchOpen(true)} style={{ display:"flex", alignItems:"center", gap:8, background:"#F0F4F8", border:"1px solid #E8EEF4", borderRadius:9, padding:"7px 12px", cursor:"pointer", color:"#64748b", fontSize:13, fontFamily:"inherit", flexShrink:0 }}>
         🔍 <span className="hide-mobile">Search…</span>
@@ -8691,7 +8751,7 @@ export default function App() {
 
       <div className="main-wrap" style={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
         <TopBar setSearchOpen={setSearchOpen} section={section} setSection={setSection}
-                user={user} onLogin={() => setAuthView("login")} onLogout={handleLogout}
+                user={user} userRole={userRole} onLogin={() => setAuthView("login")} onLogout={handleLogout}
                 onProfile={() => setSection("profile")} />
 
         <main className="main-pad fade-in" key={section} style={{ flex: 1, maxWidth: 900, margin: "0 auto", width: "100%", padding: "1.5rem 1.25rem 3rem" }}>

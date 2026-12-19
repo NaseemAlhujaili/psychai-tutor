@@ -129,6 +129,9 @@ export async function accountUsage() {
  */
 export async function reserveCredits(userId, estimate) {
   const threshold = stopThreshold();
+  // The ElevenLabs account-counter lookup (cached 60 s, never throws) runs IN PARALLEL with the ledger round trips
+  // instead of after them, so a cache miss no longer adds its latency to the request.
+  const acctPromise = accountUsage();
   await addCredits(userId, estimate);
   let total;
   try { total = await monthlyTotal(); }
@@ -137,7 +140,7 @@ export async function reserveCredits(userId, estimate) {
     await releaseCredits(userId, estimate);
     return { allowed: false, reason: "MONTHLY_BUDGET", total: total - estimate, threshold, budget: monthlyBudget() };
   }
-  const acct = await accountUsage();
+  const acct = await acctPromise;
   if (acct) {
     const acctThreshold = Math.floor(Math.min(monthlyBudget(), acct.limit) * stopPercent() / 100);
     if (acct.used + estimate > acctThreshold) {
