@@ -248,7 +248,7 @@ function StudentCodeBanner({ user }) {
   );
 }
 
-function Home({ setSection, progress, user }) {
+function Home({ setSection, progress, user, userRole }) {
   const todayPearl = DAILY_PEARLS[new Date().getDay() % DAILY_PEARLS.length];
   const totalMCQ = progress.mcq.total;
   const mcqPct = totalMCQ ? Math.round((progress.mcq.correct / totalMCQ) * 100) : 0;
@@ -273,7 +273,7 @@ function Home({ setSection, progress, user }) {
 
   return (
     <div className="fade-in">
-      {user && <StudentCodeBanner user={user} />}
+      {user && userRole && userRole !== "educator" && <StudentCodeBanner user={user} />}
       {/* Hero */}
       <div style={{ borderRadius: 16, background: `linear-gradient(135deg, ${ACCENT_DARK} 0%, #1E5FAD 100%)`, color: "#fff", marginBottom: "1.25rem", padding: "1.75rem", position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", right: -20, top: -20, width: 160, height: 160, background: "rgba(255,255,255,.04)", borderRadius: "50%" }} />
@@ -6242,14 +6242,12 @@ const ACHIEVEMENTS = [
 
 function ProfileSection({ progress, user, onLogout, userRole }) {
   const roleLabel   = userRole === "educator" ? "Educator / Faculty"
-                    : userRole === "resident"  ? "Resident / Trainee"
-                    : "Medical Student";
+                    : "Student / Trainee";
   const roleIcon    = userRole === "educator" ? "🏫"
                     : userRole === "resident"  ? "👨‍⚕️"
                     : "🎓";
   const roleSub     = userRole === "educator" ? "Faculty · PsychAI Tutor"
-                    : userRole === "resident"  ? "Residency Training · PsychAI Tutor"
-                    : "Psychiatry Clerkship · PsychAI Tutor";
+                    : "Psychiatry Training · PsychAI Tutor";
   const totalMCQ = progress.mcq.total;
   const mcqPct   = totalMCQ ? Math.round((progress.mcq.correct / totalMCQ) * 100) : 0;
   const casesN   = progress.cases.completed.length;
@@ -8627,23 +8625,17 @@ export default function App() {
             Please select your role to get started.<br/>This can't be changed later.
           </div>
           <div style={{ display:"flex", gap:12, justifyContent:"center", flexWrap:"wrap" }}>
-            <button onClick={() => handleRoleSelect("student")}
-              style={{ flex:1, minWidth:130, background:ACCENT_LIGHT, border:`2px solid ${ACCENT}`, borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
-              <div style={{ fontSize:32, marginBottom:8 }}>🎓</div>
-              <div style={{ fontSize:14, fontWeight:700, color:ACCENT_DARK, marginBottom:4 }}>Medical Student</div>
-              <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Clerkship & exam preparation</div>
-            </button>
-            <button onClick={() => handleRoleSelect("resident")}
-              style={{ flex:1, minWidth:130, background:"#FDF4FF", border:"2px solid #9333EA", borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
-              <div style={{ fontSize:32, marginBottom:8 }}>👨‍⚕️</div>
-              <div style={{ fontSize:14, fontWeight:700, color:"#6B21A8", marginBottom:4 }}>Resident / Trainee</div>
-              <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Advanced clinical training</div>
-            </button>
             <button onClick={() => handleRoleSelect("educator")}
-              style={{ flex:1, minWidth:130, background:"#F0FDF4", border:"2px solid #16A34A", borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
+              style={{ flex:1, minWidth:150, background:"#F0FDF4", border:"2px solid #16A34A", borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
               <div style={{ fontSize:32, marginBottom:8 }}>🏫</div>
-              <div style={{ fontSize:14, fontWeight:700, color:"#166534", marginBottom:4 }}>Educator / Faculty</div>
+              <div style={{ fontSize:14, fontWeight:700, color:"#166534", marginBottom:4 }}>Educator <span aria-hidden="true">—</span> <bdi dir="rtl">المعلم</bdi></div>
               <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Monitor student progress</div>
+            </button>
+            <button onClick={() => handleRoleSelect("student")}
+              style={{ flex:1, minWidth:150, background:ACCENT_LIGHT, border:`2px solid ${ACCENT}`, borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
+              <div style={{ fontSize:32, marginBottom:8 }}>🎓</div>
+              <div style={{ fontSize:14, fontWeight:700, color:ACCENT_DARK, marginBottom:4 }}>Student / Trainee <span aria-hidden="true">—</span> <bdi dir="rtl">الطالب / المتدرب</bdi></div>
+              <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Clerkship, exam and residency training</div>
             </button>
           </div>
         </div>
@@ -8681,7 +8673,7 @@ export default function App() {
 
   const renderSection = () => {
     switch (section) {
-      case "home":     return <Home {...props} user={user} onAuthPrompt={() => setAuthView("login")} />;
+      case "home":     return <Home {...props} user={user} userRole={userRole} onAuthPrompt={() => setAuthView("login")} />;
       case "cases":    return <ClinicalCases {...props} />;
       case "osce":     return <OSCESimulator {...props} userRole={userRole} />;
       case "mse":      return <MSETrainer {...props} />;

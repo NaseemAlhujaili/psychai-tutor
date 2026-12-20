@@ -23,13 +23,13 @@ export const IOS_POLICY = () => {
   };
 };
 
-export async function startHarness({ bundleDir, ttsDelayMs = 400, viewport = { width: 390, height: 844 }, mobile = true, emulateIos = true, aiDelayMs = 150, role = "student" } = {}) {
+export async function startHarness({ bundleDir, ttsDelayMs = 400, viewport = { width: 390, height: 844 }, mobile = true, emulateIos = true, aiDelayMs = 150, role = "student", roleChosen = true, linked = false, waitFor = "Welcome to PsychAI Tutor" } = {}) {
   const calls = []; let replies = 0;
   const srv = http.createServer((req, res) => { const f = req.url.startsWith("/bundle.js") ? "bundle.js" : "index.html"; res.setHeader("Content-Type", f.endsWith(".js") ? "text/javascript" : "text/html"); res.end(fs.readFileSync(path.join(bundleDir, f))); });
   await new Promise(r => srv.listen(0, r)); const base = `http://localhost:${srv.address().port}`;
   const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--autoplay-policy=user-gesture-required"] });
   const ctx = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile, deviceScaleFactor: 2 });
-  await ctx.addInitScript(() => localStorage.setItem("role_chosen_student-1", "true"));
+  await ctx.addInitScript(([r, c, l]) => { window.__testRole = r; window.__testLinked = l; if (c) localStorage.setItem("role_chosen_student-1", "true"); }, [role, roleChosen, linked]);
   if (emulateIos) await ctx.addInitScript(IOS_POLICY);
   const page = await ctx.newPage(); const errors = []; page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { const t = m.text(); if (t.startsWith("[tts-latency]")) calls.push({ type: "latency-log", text: t }); });
@@ -45,6 +45,6 @@ export async function startHarness({ bundleDir, ttsDelayMs = 400, viewport = { w
     return r.fulfill({ status: 200, headers: { "Content-Type": "audio/mpeg", "Server-Timing": "auth;dur=40, preflight;dur=120, elevenlabs;dur=300, total;dur=480", "X-TTS-Used": "1", "X-TTS-Limit": "200", "Access-Control-Expose-Headers": "Server-Timing,X-TTS-Used,X-TTS-Limit" }, body: TONE });
   });
   await page.route("**/fonts.googleapis.com/**", r => r.abort()); await page.route("**/fonts.gstatic.com/**", r => r.abort());
-  await page.goto(base + "/"); await page.waitForSelector("text=Welcome to PsychAI Tutor", { timeout: 15000 });
+  await page.goto(base + "/"); await page.waitForSelector(`text=${waitFor}`, { timeout: 15000 });
   return { page, calls, errors, browser, close: async () => { await browser.close(); srv.close(); }, playLog: () => page.evaluate(() => window.__playLog || []), elements: () => page.evaluate(() => [...(window.__mediaElements || [])]) };
 }
