@@ -40,11 +40,15 @@ for (const [vpName, vp] of Object.entries(VIEWPORTS)) {
     const h = await startHarness({ bundleDir, role: null, roleChosen: false, waitFor: "select your role", ...vp }); const { page } = h;
     const text = await bodyText(page); const cards = page.locator("button");
     ok(`${vpName}: picker shows exactly two role options`, await cards.count() === 2, `buttons=${await cards.count()}`);
-    ok(`${vpName}: option 1 is "Educator — المعلم"`, /Educator\s*—\s*المعلم/.test(text.replace(/\s+/g, " ")), text.replace(/\s+/g, " ").slice(0, 200));
-    ok(`${vpName}: option 2 is "Student / Trainee — الطالب / المتدرب"`, /Student \/ Trainee\s*—\s*الطالب \/ المتدرب/.test(text.replace(/\s+/g, " ")));
+    ok(`${vpName}: option 1 is "Educator" (English only)`, /Educator/.test(text) && !/المعلم/.test(text), text.replace(/\s+/g, " ").slice(0, 200));
+    ok(`${vpName}: option 2 is "Student / Trainee" (English only)`, /Student \/ Trainee/.test(text) && !/[\u0600-\u06FF]/.test(text));
+    const descs = await cards.evaluateAll(els => els.map(e => e.innerText.replace(/\s+/g, " ")));
+    ok(`${vpName}: existing descriptions kept`, /Monitor student progress/.test(descs[0]) && /Clerkship, exam and residency training/.test(descs[1]), JSON.stringify(descs));
     ok(`${vpName}: old "Medical Student" / "Resident" options are gone`, !/Medical Student|Resident/.test(text));
     const boxes = await cards.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: r.x, w: r.width, r: r.right }; }));
     ok(`${vpName}: both cards fit inside the viewport`, boxes.every(b => b.x >= 0 && b.r <= vp.viewport.width), JSON.stringify(boxes.map(b => [Math.round(b.x), Math.round(b.w)])));
+    const geo = await cards.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }));
+    ok(`${vpName}: the two cards are aligned (same width and height; ${vpName === "desktop" ? "same row" : "stacked, same left edge"})`, geo[0].w === geo[1].w && geo[0].h === geo[1].h && (vpName === "desktop" ? geo[0].y === geo[1].y : geo[0].x === geo[1].x), JSON.stringify(geo));
     await page.screenshot({ path: `/tmp/r6-${vpName}-picker-${label}.png` });
     await page.getByRole("button", { name: /Student \/ Trainee/ }).click(); await sleep(800);
     const w = await page.evaluate(() => window.__dbWrites || []);

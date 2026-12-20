@@ -8628,13 +8628,13 @@ export default function App() {
             <button onClick={() => handleRoleSelect("educator")}
               style={{ flex:1, minWidth:150, background:"#F0FDF4", border:"2px solid #16A34A", borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
               <div style={{ fontSize:32, marginBottom:8 }}>🏫</div>
-              <div style={{ fontSize:14, fontWeight:700, color:"#166534", marginBottom:4 }}>Educator <span aria-hidden="true">—</span> <bdi dir="rtl">المعلم</bdi></div>
+              <div style={{ fontSize:14, fontWeight:700, color:"#166534", marginBottom:4 }}>Educator</div>
               <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Monitor student progress</div>
             </button>
             <button onClick={() => handleRoleSelect("student")}
               style={{ flex:1, minWidth:150, background:ACCENT_LIGHT, border:`2px solid ${ACCENT}`, borderRadius:14, padding:"1.2rem .8rem", cursor:"pointer", fontFamily:"inherit", transition:"all .18s" }}>
               <div style={{ fontSize:32, marginBottom:8 }}>🎓</div>
-              <div style={{ fontSize:14, fontWeight:700, color:ACCENT_DARK, marginBottom:4 }}>Student / Trainee <span aria-hidden="true">—</span> <bdi dir="rtl">الطالب / المتدرب</bdi></div>
+              <div style={{ fontSize:14, fontWeight:700, color:ACCENT_DARK, marginBottom:4 }}>Student / Trainee</div>
               <div style={{ fontSize:11, color:"#64748b", lineHeight:1.5 }}>Clerkship, exam and residency training</div>
             </button>
           </div>
