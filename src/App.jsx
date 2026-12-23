@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "./supabaseClient.js";
 import { createPatientAudio } from "./patientAudio.js";
+import { snapshotOSCE } from "./osceExport.js";
+import { downloadOSCEPdf } from "./oscePdf.js";
 
 /* ── DESIGN TOKENS ── */
 const ACCENT       = "#1E5FAD";
@@ -2525,6 +2527,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   const [timer, setTimer]         = useState(480);
   const [running, setRunning]     = useState(false);
   const [feedback, setFeedback]   = useState(null);
+  const completedOSCERef = useRef(null);
   const [fbLoading, setFbLoading] = useState(false);
   const [filterCat, setFilterCat]       = useState("All");
   const [trainingLevel, setTrainingLevel] = useState(userRole === "resident" ? "trainee" : "student"); // "student" | "trainee"
@@ -2944,6 +2947,7 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   function selectStation(s) {
     unlockAudio(); warmTts();                           // card tap is a real gesture: unlock patient audio for the rest of the page
     consultationIdRef.current = newConsultationId();   // a fresh consultation attempt
+    completedOSCERef.current = null;
     setStation(s);
     setPatientProfile(buildStationProfile(s));
     setMessages([]);
@@ -3151,6 +3155,12 @@ function OSCESimulator({ progress, setProgress, user, userRole }) {
   }
 
   async function endAndGetFeedback() {
+    const exportAttemptId = (consultationIdRef.current = consultationIdRef.current || newConsultationId());
+    completedOSCERef.current = snapshotOSCE({
+      attemptId: exportAttemptId,
+      station: station.title, trainingLevel, language: conversationLang, messages,
+      completedAt: completedOSCERef.current?.completedAt,
+    });
     setRunning(false); setView("feedback"); setFbLoading(true);
     const transcript = messages.map(m => `${m.role === "user" ? "STUDENT" : "PATIENT"}: ${m.content}`).join("\n");
 
@@ -3292,7 +3302,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
         ?? (isTrainee ? { transcriptSent: transcript, transcriptChars: transcript.length, messageCount: messages.length } : null);
 
       const feedbackObj = parsed
-        ? { ...parsed, scoring: finalScoring, semanticScoring: !!semanticScoring, debugMeta }
+        ? { ...parsed, scoring: finalScoring, semanticScoring: !!semanticScoring, debugMeta, exportAttemptId }
         : { error: examinerResult.text, scoring: finalScoring, debugMeta };
       setFeedback(feedbackObj);
 
@@ -3369,7 +3379,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
     setFbLoading(false);
   }
 
-  function resetStation() { setView("list"); setStation(null); setMessages([]); setFeedback(null); setFeedbackRetryable(false); setInput(""); setRunning(false); setLimitError(""); setRemaining(null); }
+  function resetStation() { completedOSCERef.current = null; setView("list"); setStation(null); setMessages([]); setFeedback(null); setFeedbackRetryable(false); setInput(""); setRunning(false); setLimitError(""); setRemaining(null); }
 
   const categories = ["All", ...new Set(OSCE_STATIONS.map(s => s.category))];
   const visibleStations = filterCat === "All" ? OSCE_STATIONS : OSCE_STATIONS.filter(s => s.category === filterCat);
@@ -3402,7 +3412,7 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           <button onClick={() => { setFeedback(null); setFeedbackRetryable(false); endAndGetFeedback(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔁 Retry Feedback</button>
         )}
         {/* Retry Station: starts a NEW station attempt — WILL charge the station counter */}
-        <button onClick={() => { unlockAudio(); consultationIdRef.current = newConsultationId(); setFeedback(null); setFeedbackRetryable(false); setMessages([]); startStation(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔄 New Attempt</button>
+        <button onClick={() => { unlockAudio(); consultationIdRef.current = newConsultationId(); completedOSCERef.current = null; setFeedback(null); setFeedbackRetryable(false); setMessages([]); startStation(); }} style={{ ...S.btn("ghost"), fontSize: 13 }}>🔄 New Attempt</button>
         </div>
 
         {/* Header */}
@@ -3421,6 +3431,20 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
           <h2 style={{ ...S.sectionTitle, color: station.categoryColor, fontSize: 18, marginBottom: 4 }}>{station.title} — Feedback</h2>
           <div style={{ fontSize: 13, color: "#64748b" }}>Diagnosis: <strong style={{ color: "#1e293b" }}>{station.diagnosis}</strong></div>
         </div>
+
+        {completedOSCERef.current && completedOSCERef.current.messages.length > 0 && (
+          <div style={S.card}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button onClick={() => downloadOSCEPdf(completedOSCERef.current, "transcript")} style={{ ...S.btn("outline"), fontSize: 13 }}>Download OSCE Transcript (PDF)</button>
+              {!fbLoading && feedback?.exportAttemptId === completedOSCERef.current.attemptId && feedback.scoring && !feedback.error && !feedback.scoringError && !feedback.scoringPending && (
+                <button onClick={() => downloadOSCEPdf(completedOSCERef.current, "results", feedback)} style={{ ...S.btn("outline"), fontSize: 13 }}>Download OSCE Results (PDF)</button>
+              )}
+            </div>
+            <div style={{ fontSize: 12, lineHeight: 1.5, color: "#64748b", marginTop: 8 }}>
+              Save your own practice record. The transcript contains no scores; review the dialogue for identifying details before sharing. PDF downloads are generated on your device.
+            </div>
+          </div>
+        )}
 
         {fbLoading && (
           <div style={{ ...S.card, textAlign: "center", padding: "2.5rem" }}>
