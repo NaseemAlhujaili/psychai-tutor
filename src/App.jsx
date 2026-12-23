@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "./supabaseClient.js";
 import { createPatientAudio } from "./patientAudio.js";
-import { snapshotOSCE, downloadOSCE } from "./osceExport.js";
+import { snapshotOSCE } from "./osceExport.js";
+import { downloadOSCEPdf } from "./oscePdf.js";
 
 /* ── DESIGN TOKENS ── */
 const ACCENT       = "#1E5FAD";
@@ -3434,13 +3435,13 @@ Provide structured JSON feedback ONLY (no markdown, no preamble):
         {completedOSCERef.current && completedOSCERef.current.messages.length > 0 && (
           <div style={S.card}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button onClick={() => downloadOSCE(completedOSCERef.current, "transcript")} style={{ ...S.btn("outline"), fontSize: 13 }}>Download OSCE Transcript</button>
+              <button onClick={() => downloadOSCEPdf(completedOSCERef.current, "transcript")} style={{ ...S.btn("outline"), fontSize: 13 }}>Download OSCE Transcript (PDF)</button>
               {!fbLoading && feedback?.exportAttemptId === completedOSCERef.current.attemptId && feedback.scoring && !feedback.error && !feedback.scoringError && !feedback.scoringPending && (
-                <button onClick={() => downloadOSCE(completedOSCERef.current, "results", feedback)} style={{ ...S.btn("outline"), fontSize: 13 }}>Download OSCE Results</button>
+                <button onClick={() => downloadOSCEPdf(completedOSCERef.current, "results", feedback)} style={{ ...S.btn("outline"), fontSize: 13 }}>Download OSCE Results (PDF)</button>
               )}
             </div>
             <div style={{ fontSize: 12, lineHeight: 1.5, color: "#64748b", marginTop: 8 }}>
-              Save your own practice record. The transcript contains no scores; review the dialogue for identifying details before sharing. Downloads are generated on your device.
+              Save your own practice record. The transcript contains no scores; review the dialogue for identifying details before sharing. PDF downloads are generated on your device.
             </div>
           </div>
         )}
